@@ -5,77 +5,134 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
 import android.util.Log
+import com.heftreng.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
-import java.net.URLEncoder
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
- * Kürtçe TTS — iki katmanlı:
- * 1. gTTS (Google Translate endpoint) — ses varsa cache'e yazar, çalar
- * 2. Fallback: Android yerleşik TTS (Türkçe motor, yaklaşık telaffuz)
+ * Kürtçe TTS — ElevenLabs eleven_multilingual_v2
+ * language_code: "ku" ile Kürtçe dil ipucu gönderiliyor.
+ * Başarısız olursa Android TTS fallback.
  */
 object KurdiTtsUtil {
 
     private const val TAG = "KurdiTTS"
 
-    // gTTS için farklı client parametreleri — biri çalışmazsa diğerini dener
-    private val GTTS_CLIENTS = listOf("tw-ob", "gtx", "t")
+    // Adam sesi — çok dilli, net telaffuz
+    // Alternatif sesler: "EXAVITQu4vr4xnSDxMaL" (Bella), "onwK4e9ZLuTAKqWW03F9" (Daniel)
+    private const val VOICE_ID = "pNInz6obpgDQGcFmaJgB"
+    private const val MODEL_ID = "eleven_multilingual_v2"
+    private const val ENDPOINT = "https://api.elevenlabs.io/v1/text-to-speech/$VOICE_ID"
 
     suspend fun speak(context: Context, word: String) {
         if (word.isBlank()) return
-        val spoke = tryGtts(context, word)
-        if (!spoke) {
-            tryAndroidTts(context, word)
+        val spoke = tryElevenLabs(context, word)
+        if (!spoke) tryAndroidTts(context, word)
+    }
+
+    // ── ElevenLabs ────────────────────────────────────────────────────────────
+
+    private suspend fun tryElevenLabs(context: Context, word: String): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val cacheFile = cacheFile(context, word)
+                if (cacheFile.exists() && cacheFile.length() > 1024L) {
+                    return@withContext playFile(cacheFile)
+                }
+
+                val apiKey = BuildConfig.ELEVENLABS_API_KEY
+                if (apiKey.isBlank()) {
+                    Log.w(TAG, "ELEVENLABS_API_KEY boş")
+                    return@withContext false
+                }
+
+                val url = URL(ENDPOINT)
+                val conn = url.openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.setRequestProperty("xi-api-key", apiKey)
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("Accept", "audio/mpeg")
+                conn.doOutput = true
+                conn.connectTimeout = 10_000
+                conn.readTimeout = 15_000
+
+                // language_code: "ku" — ElevenLabs'a Kürtçe olduğunu söyle
+                val body = JSONObject().apply {
+                    put("text", word)
+                    put("model_id", MODEL_ID)
+                    put("language_code", "ku")          // ← Kürtçe dil ipucu
+                    put("voice_settings", JSONObject().apply {
+                        put("stability", 0.6)           // biraz daha stabil telaffuz
+                        put("similarity_boost", 0.8)
+                        put("style", 0.0)               // nötr stil — dil algısı daha iyi
+                        put("use_speaker_boost", true)
+                    })
+                }.toString()
+
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+
+                val code = conn.responseCode
+                if (code != 200) {
+                    val err = conn.errorStream?.bufferedReader()?.readText() ?: ""
+                    Log.e(TAG, "ElevenLabs HTTP $code: $err")
+                    return@withContext false
+                }
+
+                cacheFile.parentFile?.mkdirs()
+                FileOutputStream(cacheFile).use { fos ->
+                    conn.inputStream.copyTo(fos)
+                }
+
+                if (cacheFile.length() < 1024L) {
+                    cacheFile.delete()
+                    return@withContext false
+                }
+
+                playFile(cacheFile)
+            } catch (e: Exception) {
+                Log.e(TAG, "ElevenLabs hatası: ${e.message}")
+                false
+            }
+        }
+
+    // ── Android TTS fallback ──────────────────────────────────────────────────
+
+    private suspend fun tryAndroidTts(context: Context, word: String) {
+        suspendCancellableCoroutine { cont ->
+            var tts: TextToSpeech? = null
+            tts = TextToSpeech(context) { status ->
+                if (status == TextToSpeech.SUCCESS) {
+                    val kuLocale = Locale("ku")
+                    val result = tts?.isLanguageAvailable(kuLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                    tts?.language = if (result >= TextToSpeech.LANG_AVAILABLE) kuLocale else Locale("tr")
+                    tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                        override fun onStart(id: String?) {}
+                        override fun onDone(id: String?)  { tts?.shutdown(); if (cont.isActive) cont.resume(Unit) }
+                        override fun onError(id: String?) { tts?.shutdown(); if (cont.isActive) cont.resume(Unit) }
+                    })
+                    tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "ku_tts")
+                } else {
+                    if (cont.isActive) cont.resume(Unit)
+                }
+            }
+            cont.invokeOnCancellation { tts?.shutdown() }
         }
     }
 
-    // ── 1. gTTS ──────────────────────────────────────────────────────────────
+    // ── Yardımcılar ───────────────────────────────────────────────────────────
 
-    private suspend fun tryGtts(context: Context, word: String): Boolean =
-        withContext(Dispatchers.IO) {
-            val mp3 = cachedFile(context, word)
-            // Cache'te geçerli dosya var mı?
-            if (mp3.exists() && mp3.length() > 1024L) {
-                return@withContext playFile(mp3)
-            }
-            // Farklı client param'larıyla dene
-            for (client in GTTS_CLIENTS) {
-                try {
-                    val encoded = URLEncoder.encode(word.trim(), "UTF-8")
-                    val url = "https://translate.google.com/translate_tts" +
-                        "?ie=UTF-8&tl=ku&client=$client&q=$encoded"
-                    val conn = java.net.URL(url).openConnection().apply {
-                        connectTimeout = 7000
-                        readTimeout    = 10000
-                        setRequestProperty(
-                            "User-Agent",
-                            "Mozilla/5.0 (Linux; Android 12; Pixel 6) " +
-                            "AppleWebKit/537.36 (KHTML, like Gecko) " +
-                            "Chrome/120.0.6099.230 Mobile Safari/537.36"
-                        )
-                        setRequestProperty("Referer", "https://translate.google.com/")
-                        setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
-                    }
-                    val bytes = conn.getInputStream().use { it.readBytes() }
-                    if (bytes.size > 1024) {
-                        mp3.writeBytes(bytes)
-                        return@withContext playFile(mp3)
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "gTTS client=$client hatası: ${e.message}")
-                }
-            }
-            false
-        }
-
-    private fun cachedFile(context: Context, word: String): File {
+    private fun cacheFile(context: Context, word: String): File {
         val dir = File(context.cacheDir, "kurdi_tts").also { it.mkdirs() }
-        val safe = word.trim().lowercase()
-            .replace(Regex("[^a-züşğıöçêîûéáabcdefghijklmnopqrstuvwxyz0-9_ ]"), "")
+        val safe = word.trim()
+            .replace(Regex("[^\\w\\sêîûéáÊÎÛÉÁ]"), "")
             .replace(" ", "_")
             .take(60)
             .ifBlank { word.hashCode().toString() }
@@ -103,32 +160,8 @@ object KurdiTtsUtil {
         }
     }
 
-    // ── 2. Android TTS fallback ───────────────────────────────────────────────
-
-    private suspend fun tryAndroidTts(context: Context, word: String) {
-        suspendCancellableCoroutine { cont ->
-            var tts: TextToSpeech? = null
-            tts = TextToSpeech(context) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    // Kürtçe locale dene, yoksa Türkçe
-                    val kuLocale = Locale("ku")
-                    val result = tts?.isLanguageAvailable(kuLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                    if (result >= TextToSpeech.LANG_AVAILABLE) {
-                        tts?.language = kuLocale
-                    } else {
-                        tts?.language = Locale("tr") // yaklaşık telaffuz
-                    }
-                    tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                        override fun onStart(id: String?) {}
-                        override fun onDone(id: String?) { tts?.shutdown(); if (cont.isActive) cont.resume(Unit) }
-                        override fun onError(id: String?) { tts?.shutdown(); if (cont.isActive) cont.resume(Unit) }
-                    })
-                    tts?.speak(word, TextToSpeech.QUEUE_FLUSH, null, "ku_tts")
-                } else {
-                    if (cont.isActive) cont.resume(Unit)
-                }
-            }
-            cont.invokeOnCancellation { tts?.shutdown() }
-        }
+    /** Önbelleği temizle — tüm indirilen sesler silinir */
+    fun clearCache(context: Context) {
+        File(context.cacheDir, "kurdi_tts").deleteRecursively()
     }
 }
