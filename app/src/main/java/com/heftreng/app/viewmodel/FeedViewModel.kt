@@ -1348,14 +1348,16 @@ class FeedViewModel @Inject constructor(
             try {
                 _uploading.value = true
 
-                // ── Günlük resim limiti kontrolü (24 saatte max 6) ──────────
+                // ── Günlük resim limiti kontrolü (24 saatte max 4) ──────────
                 val dailyLimit = 4
                 val oneDayAgo  = com.google.firebase.Timestamp(
                     System.currentTimeMillis() / 1000 - 86400, 0
                 )
-                val recentImageCount = firestore.collection("posts")
+                // Koleksiyon: "feed" (gönderiler buraya yazılıyor)
+                // Alan: "ts" (createPost "ts" to Timestamp.now() kullanıyor)
+                val recentImageCount = firestore.collection("feed")
                     .whereEqualTo("uid", uid)
-                    .whereGreaterThan("createdAt", oneDayAgo)
+                    .whereGreaterThan("ts", oneDayAgo)
                     .get()
                     .await()
                     .documents
