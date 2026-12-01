@@ -31,11 +31,13 @@ android {
         val localPropsFile = rootProject.file("local.properties")
         if (localPropsFile.exists()) localProps.load(localPropsFile.inputStream())
 
-        val supabaseUrl     = System.getenv("SUPABASE_URL")      ?: localProps.getProperty("SUPABASE_URL",      "")
-        val supabaseAnonKey = System.getenv("SUPABASE_ANON_KEY") ?: localProps.getProperty("SUPABASE_ANON_KEY", "")
+        val supabaseUrl      = System.getenv("SUPABASE_URL")        ?: localProps.getProperty("SUPABASE_URL",        "")
+        val supabaseAnonKey  = System.getenv("SUPABASE_ANON_KEY")   ?: localProps.getProperty("SUPABASE_ANON_KEY",   "")
+        val elevenLabsApiKey = System.getenv("ELEVENLABS_API_KEY")  ?: localProps.getProperty("ELEVENLABS_API_KEY",  "")
 
-        buildConfigField("String", "SUPABASE_URL",      "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
+        buildConfigField("String", "SUPABASE_URL",        "\"$supabaseUrl\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY",   "\"$supabaseAnonKey\"")
+        buildConfigField("String", "ELEVENLABS_API_KEY",  "\"$elevenLabsApiKey\"")
 
         ndk {
             // arm64-v8a  → modern telefonların tamamı (2018+)
