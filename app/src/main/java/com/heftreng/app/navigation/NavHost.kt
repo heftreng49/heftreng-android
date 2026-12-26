@@ -24,6 +24,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import com.heftreng.app.ui.component.collapsibleHeader
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -442,14 +446,21 @@ fun HeftrangNavHost(
             )
         }
     ) {
+        val hideState = remember { com.heftreng.app.ui.component.HideOnScrollState(limitPx = 400f) }
+        LaunchedEffect(currentRoute) { hideState.show() }
+        CompositionLocalProvider(com.heftreng.app.ui.component.LocalHideOnScroll provides hideState) {
         Scaffold(
+            modifier = Modifier.nestedScroll(hideState.connection),
             containerColor = Background,
             // ime insets iç ekranlar tarafından yönetiliyor — burada sadece sistem barları
             contentWindowInsets = WindowInsets(0,0,0,0),
             // ── ÜST BAR — sadece Feed ekranında NavHost yönetir ──
             topBar = {
                 if (currentRoute == Screen.Feed.route) {
+                    Column(Modifier.background(Background).statusBarsPadding()) {
+                    Box(Modifier.collapsibleHeader(hideState)) {
                     TopAppBar(
+                        windowInsets = WindowInsets(0, 0, 0, 0),
                         title = {
                             Text(
                                 "Heftreng",
@@ -504,22 +515,31 @@ fun HeftrangNavHost(
                         },
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
                     )
+                    }
+                    }
                 }
             },
             // ── ALT BAR — temadaki gibi ──────────────────────────────────
             bottomBar = {
                 if (showBottom) {
+                    // Instagram gibi yüzen hap: alanı REZERVE ETMEZ (yükseklik 0), içeriğin üstüne biner
+                    Box(
+                        Modifier
+                            .layout { m, c ->
+                                val p = m.measure(c)
+                                layout(p.width, 0) { p.placeRelative(0, -p.height) }
+                            }
+                            .navigationBarsPadding()
+                            .padding(start = 28.dp, end = 28.dp, bottom = 10.dp)
+                            .shadow(14.dp, RoundedCornerShape(32.dp))
+                            .clip(RoundedCornerShape(32.dp))
+                            .background(HeftSurface.copy(alpha = 0.97f))
+                    ) {
                     NavigationBar(
-                        containerColor = HeftSurface,
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
                         tonalElevation = 0.dp,
-                        modifier = Modifier.drawBehind {
-                            drawLine(
-                                color = androidx.compose.ui.graphics.Color(0xFF23204A),
-                                start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                                end   = androidx.compose.ui.geometry.Offset(size.width, 0f),
-                                strokeWidth = 0.5.dp.toPx(),
-                            )
-                        },
+                        windowInsets   = WindowInsets(0, 0, 0, 0),
+                        modifier       = Modifier.height(54.dp),
                     ) {
                         bottomNavItems.forEach { item ->
                             val selected = currentRoute == item.route ||
@@ -604,14 +624,7 @@ fun HeftrangNavHost(
                                         Icon(if (selected) item.iconSel else item.icon, item.label)
                                     }
                                 },
-                                label = {
-                                    Text(
-                                        item.label,
-                                        fontSize      = 10.sp,
-                                        fontWeight    = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        letterSpacing = 0.sp,
-                                    )
-                                },
+                                label = null,
                                 // Sade alt menü: yalnızca seçili sekmenin adı görünür, hap arka planı yok
                                 alwaysShowLabel = false,
                                 colors = NavigationBarItemDefaults.colors(
@@ -625,6 +638,7 @@ fun HeftrangNavHost(
                                 ),
                             )
                         }
+                    }
                     }
                 }
             },
@@ -996,6 +1010,7 @@ fun HeftrangNavHost(
                 }
             }
         }
+        } // CompositionLocalProvider
     }
     } // HeftrangTheme
 }

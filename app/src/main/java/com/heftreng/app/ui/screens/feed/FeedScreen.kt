@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import com.heftreng.app.ui.component.collapsibleHeader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -831,7 +832,9 @@ fun FeedScreen(
     // aynı mantıkla statusBarsPadding() ekleniyor.
     Box(modifier = Modifier.fillMaxSize().background(Background).imePadding()) {
         Column(Modifier.fillMaxSize()) {
-            // ── Sekme satırı ────────────────────────────────────────────────
+            // ── Sekme satırı (aşağı kaydırınca gizlenir, yukarı kaydırınca döner) ──
+            val hideScroll = com.heftreng.app.ui.component.LocalHideOnScroll.current
+            Box(if (hideScroll != null) Modifier.collapsibleHeader(hideScroll) else Modifier) {
             TabRow(
                 selectedTabIndex = selectedFeedTab,
                 containerColor   = Background,
@@ -869,6 +872,7 @@ fun FeedScreen(
                     )
                 }
             }
+            } // collapsible Box
 
         if (loading && displayedPosts.isEmpty()) {
             androidx.compose.foundation.lazy.LazyColumn(
