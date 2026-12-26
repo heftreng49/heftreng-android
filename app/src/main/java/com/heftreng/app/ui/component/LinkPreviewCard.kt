@@ -22,6 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import coil.compose.AsyncImage
 import com.heftreng.app.R
 import com.heftreng.app.ui.theme.*
@@ -38,9 +41,11 @@ fun LinkPreviewCard(
 ) {
     val context = LocalContext.current
 
-    // YouTube — mevcut player kartı
+    // YouTube — küçük resim + oynat düğmesi; dokununca YouTube uygulaması açılır.
+    // (Uygulama içi gömülü oynatıcı çoğu videoda "Hata 152/153" veriyordu ve her kartta
+    //  ayrı bir WebView açtığı için kaydırmayı da ağırlaştırıyordu.)
     if (type == "youtube" && youtubeId.isNotBlank()) {
-        YouTubePlayerCard(videoId = youtubeId, modifier = modifier)
+        YouTubeThumbnailCard(videoId = youtubeId, title = title, image = image, modifier = modifier)
         return
     }
 
@@ -224,6 +229,115 @@ private fun InstagramPreviewCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  YouTube önizleme kartı — küçük resim + kırmızı oynat düğmesi + başlık
+//  Dokununca YouTube uygulaması (yoksa tarayıcı) açılır.
+// ─────────────────────────────────────────────────────────────────────────────
+@Composable
+private fun YouTubeThumbnailCard(
+    videoId  : String,
+    title    : String,
+    image    : String,
+    modifier : Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    // hqdefault 4:3 + siyah bantlı gelir; 16:9 kutuda Crop ile bantlar kırpılır.
+    val thumb = if (image.isNotBlank()) image else "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black)
+            .clickable {
+                try {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$videoId"))
+                            .setPackage("com.google.android.youtube")
+                    )
+                } catch (_: Exception) {
+                    try {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse("https://youtu.be/$videoId"))
+                        )
+                    } catch (_: Exception) {}
+                }
+            },
+    ) {
+        AsyncImage(
+            model              = thumb,
+            contentDescription = "YouTube önizleme",
+            modifier           = Modifier.fillMaxSize(),
+            contentScale       = ContentScale.Crop,
+        )
+
+        // Alt gradient — başlık okunabilsin
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.5f)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
+                    )
+                )
+        )
+
+        // Oynat düğmesi
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(Color(0xFFFF0000).copy(alpha = 0.92f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint     = Color.White,
+                modifier = Modifier.size(36.dp),
+            )
+        }
+
+        // Alt satır: başlık + YouTube rozeti
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (title.isNotBlank()) {
+                Text(
+                    title,
+                    color      = Color.White,
+                    fontSize   = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines   = 2,
+                    overflow   = TextOverflow.Ellipsis,
+                    modifier   = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "YouTube",
+                color      = Color.White.copy(alpha = 0.9f),
+                fontSize   = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier   = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
     }
 }

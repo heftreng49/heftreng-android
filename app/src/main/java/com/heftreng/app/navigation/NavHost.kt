@@ -560,7 +560,7 @@ fun HeftrangNavHost(
                                             modifier = Modifier
                                                 .size(28.dp)
                                                 .clip(CircleShape)
-                                                .background(if (selected) Amber.copy(alpha = 0.2f) else Muted.copy(alpha = 0.15f))
+                                                .background(if (selected) HeftAccent.copy(alpha = 0.2f) else Muted.copy(alpha = 0.15f))
                                                 .combinedClickable(
                                                     onClick     = {
                                                         navController.navigate("profile/me") {
@@ -597,7 +597,7 @@ fun HeftrangNavHost(
                                                     .padding(top = 2.dp)
                                                     .size(4.dp)
                                                     .clip(CircleShape)
-                                                    .background(Amber),
+                                                    .background(HeftAccent),
                                             )
                                         }
                                     } else {
@@ -613,11 +613,13 @@ fun HeftrangNavHost(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor   = Amber,
-                                    selectedTextColor   = Amber,
+                                    // Seçili sekme artık seçilen temanın vurgu rengini kullanıyor
+                                    // (eskiden her temada sabit sarıydı; Orman/Okyanus temalarıyla uyuşmuyordu).
+                                    selectedIconColor   = HeftAccent,
+                                    selectedTextColor   = HeftAccent,
                                     unselectedIconColor = Muted,
                                     unselectedTextColor = Muted,
-                                    indicatorColor      = Amber.copy(alpha = 0.18f),
+                                    indicatorColor      = HeftAccent.copy(alpha = 0.18f),
                                 ),
                             )
                         }

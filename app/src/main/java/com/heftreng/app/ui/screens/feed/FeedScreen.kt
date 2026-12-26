@@ -2065,7 +2065,12 @@ fun PostCard(
                     modifier        = Modifier.padding(bottom = 8.dp),
                 )
             }
-            if (post.text.isNotBlank()) {
+            // Gönderi sadece bir linkten oluşuyorsa ve altında önizleme kartı gösteriliyorsa,
+            // aynı adresi ham metin olarak tekrar yazma (kart zaten tıklanabilir).
+            val textIsOnlyLink = post.linkUrl.isNotBlank() &&
+                post.imgUrl.ifBlank { post.imageURL }.isBlank() &&
+                post.text.trim().trimEnd('/') == post.linkUrl.trim().trimEnd('/')
+            if (post.text.isNotBlank() && !textIsOnlyLink) {
                 LinkifyText(
                     translatedText ?: post.text, fontSize = 15.sp, lineHeight = 22.sp,
                     expandable     = !isDetailScreen,
