@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1782,21 +1784,12 @@ fun PostCard(
     var showDeleteDialog by remember { mutableStateOf(false) }
     var shareTarget      by remember { mutableStateOf<ShareTarget?>(null) }
 
+    // Düz akış satırı: kart/gölge/yuvarlak köşe yok, yalnızca ince alt çizgi.
+    // (Threads / X gibi — içerik öne çıkar, kaydırma akıcı ve sade hissedilir.)
+    val rowDivider = Divider
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-            .shadow(
-                elevation         = 6.dp,
-                shape             = RoundedCornerShape(20.dp),
-                ambientColor      = if (post.isLikedByMe)
-                    androidx.compose.ui.graphics.Color(0x1A6C8EFF)
-                else
-                    androidx.compose.ui.graphics.Color(0x14000000),
-                spotColor         = androidx.compose.ui.graphics.Color(0x1A6C8EFF),
-            )
-            .clip(RoundedCornerShape(20.dp))
-            .background(HeftCard)
             .then(
                 if (onDoubleTap != null)
                     Modifier.combinedClickable(
@@ -1805,6 +1798,14 @@ fun PostCard(
                     )
                 else Modifier
             )
+            .drawBehind {
+                drawLine(
+                    color       = rowDivider,
+                    start       = Offset(0f, size.height),
+                    end         = Offset(size.width, size.height),
+                    strokeWidth = 0.5.dp.toPx(),
+                )
+            }
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         // Header
@@ -1813,21 +1814,12 @@ fun PostCard(
                 modifier          = Modifier.weight(1f).clickable { onProfile() },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Sade avatar — süs halkası yok, 44dp
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
                         .clip(CircleShape)
-                        .background(
-                            brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(
-                                    androidx.compose.ui.graphics.Color(0xFF6C8EFF),
-                                    androidx.compose.ui.graphics.Color(0xFF38BDF8),
-                                )
-                            )
-                        )
-                        .padding(2.dp)
-                        .clip(CircleShape)
-                        .background(HeftCard),
+                        .background(HeftSurface),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (post.photoURL.isNotBlank()) {
@@ -2325,9 +2317,13 @@ fun PostCard(
             modifier          = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Beğeni ikonu
+            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+            // Beğeni ikonu + sayı (sayıya dokununca beğenenler listesi açılır)
             IconButton(
-                onClick  = onLike,
+                onClick  = {
+                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                    onLike()
+                },
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(
@@ -2339,15 +2335,36 @@ fun PostCard(
                         .graphicsLayer { scaleX = likeScale; scaleY = likeScale },
                 )
             }
-            Spacer(Modifier.width(2.dp))
-            // Yorum ikonu
+            if (post.likesCount > 0) {
+                Text(
+                    post.likesCount.toString(),
+                    color      = likeColor,
+                    fontSize   = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier   = (if (onShowLikers != null) Modifier.clickable { onShowLikers() } else Modifier)
+                        .padding(end = 12.dp),
+                )
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
+            // Yorum ikonu + sayı
             IconButton(
                 onClick  = onComment,
                 modifier = Modifier.size(36.dp),
             ) {
                 Icon(Icons.Outlined.ChatBubbleOutline, null, tint = Muted, modifier = Modifier.size(21.dp))
             }
-            Spacer(Modifier.width(2.dp))
+            if (post.commentsCount > 0) {
+                Text(
+                    post.commentsCount.toString(),
+                    color      = Muted,
+                    fontSize   = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier   = Modifier.clickable { onComment() }.padding(end = 12.dp),
+                )
+            } else {
+                Spacer(Modifier.width(8.dp))
+            }
             // Repost ikonu (sayı varsa yanında göster)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -2417,38 +2434,7 @@ fun PostCard(
             }
         }
 
-        // ── Instagram tarzı: "X kişi beğendi" + yorum sayısı ─────────
-        if (post.likesCount > 0 || post.commentsCount > 0) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp),
-            ) {
-                // "X kişi beğendi" — tıklanabilir
-                if (post.likesCount > 0) {
-                    Text(
-                        Strings.likesLabel(language, post.likesCount),
-                        color      = OnBackground,
-                        fontSize   = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier   = if (onShowLikers != null)
-                            Modifier.clickable { onShowLikers() }
-                        else Modifier,
-                    )
-                }
-                // "X yorum" — tıklanabilir
-                if (post.commentsCount > 0) {
-                    val commentText = if (ku) "${post.commentsCount} şîrove" else "${post.commentsCount} yorum"
-                    Text(
-                        commentText,
-                        color    = Muted,
-                        fontSize = 12.sp,
-                        modifier = Modifier.clickable { onComment() },
-                    )
-                }
-            }
-        }
+        // Beğeni ve yorum sayıları artık ikonların yanında (yukarıda) — ayrı metin satırı yok.
         Spacer(Modifier.height(2.dp))
     }
 

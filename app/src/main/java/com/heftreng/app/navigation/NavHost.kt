@@ -612,6 +612,8 @@ fun HeftrangNavHost(
                                         letterSpacing = 0.sp,
                                     )
                                 },
+                                // Sade alt menü: yalnızca seçili sekmenin adı görünür, hap arka planı yok
+                                alwaysShowLabel = false,
                                 colors = NavigationBarItemDefaults.colors(
                                     // Seçili sekme artık seçilen temanın vurgu rengini kullanıyor
                                     // (eskiden her temada sabit sarıydı; Orman/Okyanus temalarıyla uyuşmuyordu).
@@ -619,7 +621,7 @@ fun HeftrangNavHost(
                                     selectedTextColor   = HeftAccent,
                                     unselectedIconColor = Muted,
                                     unselectedTextColor = Muted,
-                                    indicatorColor      = HeftAccent.copy(alpha = 0.18f),
+                                    indicatorColor      = androidx.compose.ui.graphics.Color.Transparent,
                                 ),
                             )
                         }
