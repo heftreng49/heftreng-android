@@ -534,7 +534,7 @@ class MessagesViewModel @Inject constructor(
                 markRead(convId)
 
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _loading.value = false
             }
 
@@ -627,7 +627,7 @@ class MessagesViewModel @Inject constructor(
                     _hasOlderMessages.value = snap.documents.size >= MSG_PAGE
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _loadingOlder.value = false
             }
@@ -690,7 +690,7 @@ class MessagesViewModel @Inject constructor(
     }
 
     // ── Gönderim hatası: teşhis + kullanıcıya görünür geri bildirim ──
-    // ÖNCEDEN: sendMessage() içindeki catch bloğu sadece e.printStackTrace()
+    // ÖNCEDEN: sendMessage() içindeki catch bloğu sadece com.heftreng.app.util.Analytics.recordError(e)
     // yapıyordu — hata olduğunda kullanıcı hiçbir şey görmüyordu, mesaj
     // sessizce kayboluyordu. Artık gerçek hata mesajı bu akışa yazılıyor,
     // UI (MessagesScreens.kt) bunu Toast/Snackbar ile gösterecek.
@@ -765,7 +765,7 @@ class MessagesViewModel @Inject constructor(
                     android.util.Log.e("HF_PUSH", "Mesaj push hatası: ${e.message}")
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 // TEŞHİS + KALICI DÜZELTME: hata artık sessizce yutulmuyor.
                 // Firestore hatası ise (PERMISSION_DENIED, UNAVAILABLE vb.)
                 // e.message genelde net bir kod içerir — bunu UI'a taşıyoruz.
@@ -805,7 +805,7 @@ class MessagesViewModel @Inject constructor(
                     replyToName = replyToName,
                 )
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _uploading.value = false
             }
@@ -861,7 +861,7 @@ class MessagesViewModel @Inject constructor(
                         )).await()
                 } catch (_: Exception) {}
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _uploading.value = false
                 file.delete()
@@ -904,7 +904,7 @@ class MessagesViewModel @Inject constructor(
                     ).await()
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 // Firestore yazması başarısız oldu — optimistic değişikliği geri al.
                 _messages.value = _messages.value.map {
                     if (it.id == msg.id) it.copy(
@@ -933,7 +933,7 @@ class MessagesViewModel @Inject constructor(
                 // hali kısa süreliğine geri gelebiliyordu. Artık silme
                 // sonrası cache de anında güncelleniyor.
                 if (::cacheDir.isInitialized) writeCache(msg.conversationId, updated)
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -953,7 +953,7 @@ class MessagesViewModel @Inject constructor(
                 // ÇÖZÜLDÜ (Faz 6): aynı sebeple düzenleme sonrası da cache
                 // güncelleniyor — eski metnin cache'den geri gelmesi önlenir.
                 if (::cacheDir.isInitialized) writeCache(msg.conversationId, updated)
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1003,7 +1003,7 @@ class MessagesViewModel @Inject constructor(
                 }
                 _messages.value = merged
                 if (::cacheDir.isInitialized) writeCache(convId, merged)
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1046,7 +1046,7 @@ class MessagesViewModel @Inject constructor(
 
                 onReady(convId)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 val pa = minOf(myUid, otherUid)
                 val pb = maxOf(myUid, otherUid)
                 onReady("${pa}__${pb}")
@@ -1078,7 +1078,7 @@ class MessagesViewModel @Inject constructor(
                 )
                 userCache[otherUid] = user
                 _otherUser.value = user
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1116,7 +1116,7 @@ class MessagesViewModel @Inject constructor(
 
                 _conversations.value = _conversations.value.filter { it.id != convId }
                 onDone()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 

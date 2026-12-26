@@ -108,7 +108,7 @@ class SearchViewModel @Inject constructor(
                     try {
                         searchAll(q.trim())
                     } catch (e: Exception) {
-                        e.printStackTrace()
+                        com.heftreng.app.util.Analytics.recordError(e)
                     } finally {
                         _loading.value = false
                     }
@@ -199,7 +199,7 @@ class SearchViewModel @Inject constructor(
                     imageUrl = d["photoURL"] as? String ?: "",
                 )
             }
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         // Serials — ESKİ: titleLower prefix × (qLower,q,qCap) = 3 sorgu + fallback
         // YENİ: tek sorgu — titleLower zaten lowercase, sadece qLower yeterli.
@@ -240,7 +240,7 @@ class SearchViewModel @Inject constructor(
                     )
                 }
             }
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         return results
     }
@@ -320,7 +320,7 @@ class SearchViewModel @Inject constructor(
                     uid      = u.uid,
                 )
             }
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         // Kütüphane yazarları
         try {
@@ -344,7 +344,7 @@ class SearchViewModel @Inject constructor(
                     }.trim(' ', '·'),
                 )
             }
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         // Kütüphane kitapları
         try {
@@ -368,7 +368,7 @@ class SearchViewModel @Inject constructor(
                     }.trim(' ', '·'),
                 )
             }
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         return results
     }
@@ -416,7 +416,7 @@ class SearchViewModel @Inject constructor(
                     .mapNotNull { it.toUser() }
                     .filter { it.uid !in _followingUids }
                     .take(30)
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -482,7 +482,7 @@ class SearchViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 if (isFollowing) _followingUids.add(targetUid) else _followingUids.remove(targetUid)
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             }
         }
     }

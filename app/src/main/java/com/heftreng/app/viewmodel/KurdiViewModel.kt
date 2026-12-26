@@ -294,7 +294,7 @@ class KurdiViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _leaderboardLoading.value = false
             }
@@ -357,7 +357,7 @@ class KurdiViewModel @Inject constructor(
                                 .await()
                         }
 
-                    } catch (e: Exception) { e.printStackTrace() }
+                    } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                 }
 
                 _doneIds.value = completedIds
@@ -367,7 +367,7 @@ class KurdiViewModel @Inject constructor(
                 lastKurdiFetchMs = System.currentTimeMillis()
 
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 android.util.Log.e("KurdiVM", "load() HATA: ${e.message}", e)
                 _loadError.value = true
             } finally {
@@ -428,7 +428,7 @@ class KurdiViewModel @Inject constructor(
             }
 
         } catch (e: Exception) {
-            e.printStackTrace()
+            com.heftreng.app.util.Analytics.recordError(e)
             android.util.Log.e("KurdiVM", "loadUnitsAndLessons HATA: ${e.message}", e)
             _loadError.value = true
         }
@@ -546,7 +546,7 @@ class KurdiViewModel @Inject constructor(
 
             } catch (e: Exception) {
                 _toast.value = "Ders yüklenemedi"
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _loading.value = false
             }
@@ -573,6 +573,12 @@ class KurdiViewModel @Inject constructor(
         _level.value       = newLevel
         _lastLessonXp.value = gained  // Çift XP senaryosu için sakla
         _doneIds.value = _doneIds.value + lessonId
+        com.heftreng.app.util.Analytics.event(
+            "kurdi_lesson_complete",
+            "lesson_id" to lessonId,
+            "xp"        to gained,
+            "level"     to newLevel,
+        )
         _lessons.value = _lessons.value.map {
             if (it.id == lessonId) it.copy(completed = true) else it
         }
@@ -609,7 +615,7 @@ class KurdiViewModel @Inject constructor(
                 updateStreak(today)
 
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             }
         }
     }
@@ -648,7 +654,7 @@ class KurdiViewModel @Inject constructor(
                 SetOptions.merge()
             ).await()
 
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
     }
 
     fun clearToast() { _toast.value = null }
@@ -733,7 +739,7 @@ class KurdiViewModel @Inject constructor(
                         category = d["category"] as? String ?: "",
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _dictLoading.value = false }
         }
     }
@@ -781,7 +787,7 @@ class KurdiViewModel @Inject constructor(
                         order     = (d["order"] as? Long)?.toInt() ?: 0,
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _grammarLoading.value = false }
         }
     }
@@ -903,7 +909,7 @@ class KurdiViewModel @Inject constructor(
                         exerciseQuestion = d["exerciseQuestion"] as? String ?: "",
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _reportsLoading.value = false }
         }
     }
@@ -1036,7 +1042,7 @@ class KurdiViewModel @Inject constructor(
                     )
                 }
                 _lessons.value = lessons
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1363,7 +1369,7 @@ class KurdiViewModel @Inject constructor(
                 }.shuffled()
                 _buildGameExercises.value = list
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _buildGameLoading.value = false
             }

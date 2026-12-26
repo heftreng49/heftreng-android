@@ -103,7 +103,7 @@ class CmsViewModel @Inject constructor(
                         updatedBy = d["updatedBy"] as? String  ?: "",
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }
@@ -156,7 +156,7 @@ class CmsViewModel @Inject constructor(
                 _pages.value = _pages.value.map {
                     if (it.id == pageId) it.copy(published = published) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -233,7 +233,7 @@ class CmsViewModel @Inject constructor(
                 _banners.value = _banners.value.map {
                     if (it.id == bannerId) it.copy(active = active) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -257,7 +257,7 @@ class CmsViewModel @Inject constructor(
                         linkUrl = d["linkUrl"] as? String  ?: "",
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }
@@ -308,7 +308,7 @@ class CmsViewModel @Inject constructor(
                 _announcements.value = _announcements.value.map {
                     if (it.id == annId) it.copy(active = active) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -330,7 +330,7 @@ class CmsViewModel @Inject constructor(
                         order  = (d["order"] as? Long)?.toInt() ?: 0,
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }

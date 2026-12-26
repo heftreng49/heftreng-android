@@ -152,6 +152,18 @@ object ConsentHelper {
         }
     }
 
+    /**
+     * Kullanım analizi için izin var mı? Muhafazakâr kural: onay gerekmiyor (NOT_REQUIRED)
+     * ya da kullanıcı onay vermiş (OBTAINED) olmalı. UMP zaman aşımında zorla ilerleme
+     * durumu (REQUIRED) buraya "izin yok" olarak yansır — o oturumda analiz kapalı kalır.
+     */
+    fun analyticsAllowed(): Boolean {
+        val s = _consentStatus.value
+        return _canRequestAds.value &&
+            (s == ConsentInformation.ConsentStatus.NOT_REQUIRED ||
+             s == ConsentInformation.ConsentStatus.OBTAINED)
+    }
+
     /** Kullanıcı gizlilik ayarlarından tekrar onay formunu açmak isterse */
     fun showPrivacyOptionsForm(activity: Activity, onDismiss: () -> Unit = {}) {
         UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
@@ -161,6 +173,7 @@ object ConsentHelper {
             val consentInfo = UserMessagingPlatform.getConsentInformation(activity)
             _consentStatus.value = consentInfo.consentStatus
             _canRequestAds.value = consentInfo.canRequestAds()
+            Analytics.setCollectionEnabled(analyticsAllowed())
             onDismiss()
         }
     }

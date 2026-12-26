@@ -285,7 +285,7 @@ class AdminViewModel @Inject constructor(
                         feedPostId = qDoc.getString("feed_post_id") ?: "",
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             try {
                 val wDoc = firestore.collection("daily_word").document(date).get().await()
                 if (wDoc.exists()) {
@@ -314,7 +314,7 @@ class AdminViewModel @Inject constructor(
                         )
                     }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -414,7 +414,7 @@ class AdminViewModel @Inject constructor(
                         "read"      to false,
                         "ts"        to com.google.firebase.firestore.FieldValue.serverTimestamp(),
                     )).await()
-                } catch (e: Exception) { e.printStackTrace() }
+                } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             }
         }
     }
@@ -501,7 +501,7 @@ class AdminViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _quoteSearchResults.value = emptyList()
             } finally {
                 _quoteSearchLoading.value = false
@@ -857,7 +857,7 @@ class AdminViewModel @Inject constructor(
                 }
 
                 _userSearchResults.value = results
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _userSearchLoading.value = false }
         }
     }
@@ -882,7 +882,7 @@ class AdminViewModel @Inject constructor(
                 }
                 _users.value = _users.value.map { if (it.uid == uid) it.copy(banned = ban) else it }
                 _unverifiedUsers.value = _unverifiedUsers.value.map { if (it.uid == uid) it.copy(banned = ban) else it }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -924,7 +924,7 @@ class AdminViewModel @Inject constructor(
                     )
                 }.sortedBy { it.displayName }
                 _unverifiedUsers.value = results
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _unverifiedLoading.value = false }
         }
     }
@@ -956,7 +956,7 @@ class AdminViewModel @Inject constructor(
                     "read"      to false,
                     "ts"        to com.google.firebase.Timestamp.now(),
                 )).await()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1042,7 +1042,7 @@ class AdminViewModel @Inject constructor(
                 _pendingPosts.value = snap.documents.mapNotNull { doc ->
                     (doc.data ?: return@mapNotNull null).toMutableMap().also { it["id"] = doc.id }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1055,7 +1055,7 @@ class AdminViewModel @Inject constructor(
                 firestore.collection("feed").add(d).await()
                 firestore.collection("pendingPosts").document(postId).delete().await()
                 _pendingPosts.value = _pendingPosts.value.filter { it["id"] != postId }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1065,7 +1065,7 @@ class AdminViewModel @Inject constructor(
             try {
                 firestore.collection("pendingPosts").document(postId).delete().await()
                 _pendingPosts.value = _pendingPosts.value.filter { it["id"] != postId }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1243,7 +1243,7 @@ class AdminViewModel @Inject constructor(
                     (it["text"] as? String ?: "").contains(query, ignoreCase = true) ||
                     (it["uid"]  as? String ?: "").contains(query, ignoreCase = true)
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1334,7 +1334,7 @@ class AdminViewModel @Inject constructor(
                 "serials"  to ps.totalSerials, "books"    to ps.totalBooks,
                 "pending"  to ps.pendingPosts, "reports"  to ps.pendingReports,"banned"  to ps.bannedUsers,
             )
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
     }
 
     // ── Sayaç Geri Doldurma ───────────────────────────────────────────────────
@@ -1414,7 +1414,7 @@ class AdminViewModel @Inject constructor(
                     "✅ Tamamlandı — $totalProcessed kullanıcı, $totalUpdated güncelleme"
             } catch (e: Exception) {
                 _backfillProgress.value = "❌ Hata: ${e.message}"
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _backfillRunning.value = false
             }
@@ -1454,7 +1454,7 @@ class AdminViewModel @Inject constructor(
                 "bannedUsers"   to ei("bannedUsers"),   "lastUpdated"   to System.currentTimeMillis(),
             )
             try { firestore.collection("appConfig").document("stats").set(map, com.google.firebase.firestore.SetOptions.merge()).await() } catch (_:Exception) {}
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
     }
 
     private suspend fun loadActiveUsers() {
@@ -1478,7 +1478,7 @@ class AdminViewModel @Inject constructor(
                 ))
             }
             _activeUsers.value = result.sortedWith(compareByDescending<UserActivity> { it.online }.thenByDescending { it.lastSeenMs })
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
     }
 
     // ── Şikayetler ────────────────────────────────────────────────────────────
@@ -1498,7 +1498,7 @@ class AdminViewModel @Inject constructor(
                 _reports.value = snap.documents.mapNotNull { doc ->
                     val d = doc.data?.toMutableMap() ?: return@mapNotNull null; d["id"] = doc.id; d
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }
@@ -1511,7 +1511,7 @@ class AdminViewModel @Inject constructor(
                 _reports.value = _reports.value.map { r ->
                     if (r["id"] == reportId) r.toMutableMap().also { it["status"] = status } else r
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1549,7 +1549,7 @@ class AdminViewModel @Inject constructor(
                     "status" to status, "reason" to reason, "adminNote" to adminNote,
                     "adminUid" to myUid, "ts" to com.google.firebase.Timestamp.now(),
                 )).await()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1573,7 +1573,7 @@ class AdminViewModel @Inject constructor(
                         "read" to false, "ts" to com.google.firebase.Timestamp.now(),
                     )).await()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1586,7 +1586,7 @@ class AdminViewModel @Inject constructor(
                 _appeals.value = snap.documents.mapNotNull { doc ->
                     try { doc.toObject(com.heftreng.app.data.model.Appeal::class.java)?.copy(id = doc.id) } catch (_:Exception) { null }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1609,7 +1609,7 @@ class AdminViewModel @Inject constructor(
                     )).await()
                 }
                 _appeals.value = _appeals.value.filter { it.id != appeal.id }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1631,7 +1631,7 @@ class AdminViewModel @Inject constructor(
                     )).await()
                 }
                 _appeals.value = _appeals.value.filter { it.id != appeal.id }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 

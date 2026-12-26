@@ -70,7 +70,7 @@ class AppConfigViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _loaded.value = true
             }
@@ -112,7 +112,7 @@ class AppConfigViewModel @Inject constructor(
                 _config.value = config
                 onResult(true)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 onResult(false)
             }
         }

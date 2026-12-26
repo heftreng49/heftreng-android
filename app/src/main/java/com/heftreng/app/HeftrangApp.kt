@@ -53,6 +53,7 @@ class HeftrangApp : Application() {
                 FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
                     PlayIntegrityAppCheckProviderFactory.getInstance()
                 )
+                com.heftreng.app.util.Analytics.init(this)
             } catch (e: Exception) {
                 // GoogleApiAvailability "mevcut" dese bile sürüm çok eski/uyumsuz
                 // olabilir — burada da yine çökmeyelim, sadece Firebase'siz devam.

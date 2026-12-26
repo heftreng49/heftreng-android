@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.serialization)
@@ -136,6 +137,9 @@ dependencies {
     // Firebase
     implementation(platform(libs.firebase.bom))
     implementation("com.google.firebase:firebase-config-ktx")
+    // Çökme raporları + kullanım analizi — veriye sadece Firebase Console'dan proje üyeleri erişir
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.analytics)
     // Şifreli SharedPreferences (hesap bilgisi güvenliği)
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation(libs.firebase.auth)

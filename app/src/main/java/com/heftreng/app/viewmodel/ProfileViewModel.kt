@@ -1349,7 +1349,7 @@ class ProfileViewModel @Inject constructor(
                 _savedPosts.value = sorted
                 enrichPostsInBackground(sorted, _savedPosts)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _savedLoading.value = false
             }
@@ -1374,7 +1374,7 @@ class ProfileViewModel @Inject constructor(
                 _user.value = _user.value?.copy(photoURL = url)
                 onDone(url)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 onError(e.localizedMessage ?: "Fotoğraf yüklenemedi")
             } finally {
                 _loading.value = false
@@ -1402,7 +1402,7 @@ class ProfileViewModel @Inject constructor(
                 _user.value = _user.value?.copy(coverPhoto = url)
                 onDone(url)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 onError(e.localizedMessage ?: "Kapak fotoğrafı yüklenemedi")
             } finally {
                 _loading.value = false

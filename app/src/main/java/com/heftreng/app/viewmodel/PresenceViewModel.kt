@@ -104,7 +104,7 @@ class PresenceViewModel @Inject constructor(
                 } else {
                     ref.update(data).await()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             // Supabase presence yazması KALDIRILDI: UI hiçbir yerde Supabase presence okumuyordu,
             // sadece Firestore listener kullanılıyor. Gereksiz write bütçesi tüketiyordu.
         }
@@ -120,7 +120,7 @@ class PresenceViewModel @Inject constructor(
             // ayrıca silinen belge listener'ı gereksiz yere tetiklemiyor.
             try {
                 firestore.collection("presence").document(uid).delete().await()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -161,7 +161,7 @@ class PresenceViewModel @Inject constructor(
                 } else {
                     ref.delete().await()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 

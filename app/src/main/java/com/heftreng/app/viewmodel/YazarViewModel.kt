@@ -120,7 +120,7 @@ class YazarViewModel @Inject constructor(
                 
                 _myPosts.value = snap.documents.mapNotNull { it.toPendingPost() }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _loading.value = false
             }
@@ -272,7 +272,7 @@ class YazarViewModel @Inject constructor(
                 docRef.delete().await()
                 _myPosts.value = _myPosts.value.filter { it.id != postId }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             }
         }
     }
@@ -317,7 +317,7 @@ class YazarViewModel @Inject constructor(
                 updateRealtimeStats()
 
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             } finally {
                 _pendingLoading.value = false
             }
@@ -340,7 +340,7 @@ class YazarViewModel @Inject constructor(
                 rejected = rejectedCountJob.await().count.toInt()
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            com.heftreng.app.util.Analytics.recordError(e)
         }
     }
 

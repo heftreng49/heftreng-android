@@ -35,6 +35,8 @@ object KurdiTtsUtil {
     suspend fun speak(context: Context, word: String) {
         if (word.isBlank()) return
         val spoke = tryElevenLabs(context, word)
+        // Hangi yoldan ses çıktığını ölçüyoruz: yedek (Android TTS) oranı yüksekse sağlayıcı sorunlu demektir.
+        Analytics.event("kurdi_tts", "source" to if (spoke) "elevenlabs" else "android_fallback")
         if (!spoke) tryAndroidTts(context, word)
     }
 
@@ -130,13 +132,14 @@ object KurdiTtsUtil {
     // ── Yardımcılar ───────────────────────────────────────────────────────────
 
     private fun cacheFile(context: Context, word: String): File {
-        val dir = File(context.cacheDir, "kurdi_tts").also { it.mkdirs() }
-        val safe = word.trim()
-            .replace(Regex("[^\\w\\sêîûéáÊÎÛÉÁ]"), "")
-            .replace(" ", "_")
-            .take(60)
-            .ifBlank { word.hashCode().toString() }
-        return File(dir, "$safe.mp3")
+        // Dosya adı kelimenin SHA-256 özeti: eski yöntem ç/ş gibi harfleri siliyordu, bu yüzden
+        // "av"/"çav" ve "ev"/"şev" aynı dosyaya düşüp yanlış kelimenin sesini çalıyordu.
+        // Klasör adı "_v2": eski (yanlış anahtarlı / Türkçe telaffuzlu) önbellek yok sayılır.
+        val dir = File(context.cacheDir, "kurdi_tts_v2").also { it.mkdirs() }
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(word.trim().lowercase().toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        return File(dir, "$digest.mp3")
     }
 
     private fun playFile(file: File): Boolean {

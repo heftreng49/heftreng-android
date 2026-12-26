@@ -664,7 +664,7 @@ fun MessageDetailScreen(
                             TextButton(
                                 onClick = {
                                     try { recorder?.stop(); recorder?.release(); recorder = null }
-                                    catch (e: Exception) { e.printStackTrace() }
+                                    catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                                     isRecording = false
                                     audioFile?.delete(); audioFile = null; recordSecs = 0
                                 },
@@ -714,7 +714,7 @@ fun MessageDetailScreen(
                                                         prepareAsync()
                                                     }
                                                     previewPlayer = mp
-                                                } catch (e: Exception) { e.printStackTrace() }
+                                                } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                                             } else {
                                                 previewPlayer?.start()
                                                 isPreviewPlaying = true
@@ -910,7 +910,7 @@ fun MessageDetailScreen(
                                                 recorder?.stop()
                                                 recorder?.release()
                                                 recorder = null
-                                            } catch (e: Exception) { e.printStackTrace() }
+                                            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                                             isRecording = false
                                             if ((audioFile?.length() ?: 0L) > 0L) {
                                                 showAudioPreview = true
@@ -939,7 +939,7 @@ fun MessageDetailScreen(
                                                 mr.start()
                                                 recorder = mr
                                                 isRecording = true
-                                            } catch (e: Exception) { e.printStackTrace() }
+                                            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                                         }
                                     },
                                 contentAlignment = Alignment.Center,
@@ -1187,7 +1187,7 @@ private fun AudioMessagePlayer(audioUrl: String, isMine: Boolean, language: Stri
                                 prepareAsync()
                             }
                             player = mp
-                        } catch (e: Exception) { e.printStackTrace() }
+                        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
                     } else {
                         player?.start()
                         isPlaying = true

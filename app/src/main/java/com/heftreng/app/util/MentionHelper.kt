@@ -80,7 +80,7 @@ object MentionHelper {
 
             results.take(8)
         } catch (e: Exception) {
-            e.printStackTrace()
+            com.heftreng.app.util.Analytics.recordError(e)
             emptyList()
         }
     }

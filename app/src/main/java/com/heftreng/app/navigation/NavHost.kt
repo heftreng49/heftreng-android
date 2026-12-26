@@ -382,6 +382,9 @@ fun HeftrangNavHost(
     val navBackStack  by navController.currentBackStackEntryAsState()
     val currentRoute  = navBackStack?.destination?.route
 
+    // Ekran takibi — rota KALIBI (ör. "post/{postId}") gönderilir, gerçek id/uid asla.
+    LaunchedEffect(currentRoute) { com.heftreng.app.util.Analytics.screen(currentRoute) }
+
     // Dışarıdan paylaşım gelince (uygulama başka ekrandayken) Feed'e dön;
     // FeedScreen paylaşılan içeriği compose dialog'una aktarır.
     val sharePending = mainActivity?.pendingSharedText != null ||

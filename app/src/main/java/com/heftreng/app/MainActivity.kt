@@ -109,11 +109,14 @@ class MainActivity : ComponentActivity() {
         // sağlar (zaten unitId/config çağrıları network'e gitmeden sessizce
         // no-op kalır çünkü sdkReady beklenen ilk adım).
         if (gmsAvailable) {
+            // Analiz her açılışta KAPALI başlar; UMP sonucu izin veriyorsa aşağıda açılır.
+            com.heftreng.app.util.Analytics.setCollectionEnabled(false)
             ConsentHelper.initialize(
                 activity           = this,
                 debugMode          = false,      // prod'da false — test için true yap + testDeviceHashedId ekle
                 testDeviceHashedId = null,
                 onCanRequestAds    = {
+                    com.heftreng.app.util.Analytics.setCollectionEnabled(ConsentHelper.analyticsAllowed())
                     // UMP tamamlandı → AdMob SDK'yı (yeniden) başlat
                     // Native Ad Validator: debug build'de test device listesi BOŞ bırakılırsa
                     // validator dialog gösterilmez. Emülatör otomatik test cihazı sayılır

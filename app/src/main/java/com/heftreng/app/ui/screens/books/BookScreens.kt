@@ -1342,7 +1342,7 @@ fun CreateBookDialog(
                                 val url = ref.downloadUrl.await().toString()
                                 onCreate(title.trim(), desc.trim(), genre.trim(), if (typeSerial) "serial" else "book", url)
                             } catch (e: Exception) {
-                                e.printStackTrace()
+                                com.heftreng.app.util.Analytics.recordError(e)
                                 onCreate(title.trim(), desc.trim(), genre.trim(), if (typeSerial) "serial" else "book", "")
                             } finally { uploading = false }
                         }

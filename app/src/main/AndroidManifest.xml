@@ -181,5 +181,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/provider_paths" />
         </provider>
+
+        <!-- Analytics varsayılan KAPALI: yalnızca UMP onayı uygunsa kodla açılır (Analytics.kt) -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
     </application>
 </manifest>

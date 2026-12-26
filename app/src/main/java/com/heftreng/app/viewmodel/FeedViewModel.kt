@@ -348,7 +348,7 @@ class FeedViewModel @Inject constructor(
                     }
                     .decodeList<FollowRow>()
                 _followingUids.value = rows.map { it.targetUid }.toSet()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -405,7 +405,7 @@ class FeedViewModel @Inject constructor(
 
                 interactionCache.set(Unit)
                 syncInteractionsToState()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -540,7 +540,7 @@ class FeedViewModel @Inject constructor(
                         refreshInteractionsForPage(filtered)
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    com.heftreng.app.util.Analytics.recordError(e)
                 } finally {
                     _loading.value = false
                     _serverRefreshing.value = false // Server bitti → swipe spinner kapat
@@ -766,7 +766,7 @@ class FeedViewModel @Inject constructor(
                         commentsCount = commentCounts[post.id] ?: post.commentsCount,
                     )
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -919,7 +919,7 @@ class FeedViewModel @Inject constructor(
                 _libraryQuotes.value = _libraryQuotes.value.map {
                     if (it.id == postId) it.copy(visibility = visibility) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -989,7 +989,7 @@ class FeedViewModel @Inject constructor(
                 // write" yarışına girip) beğeniyi anlık olarak geri düşürme
                 // riski taşıyordu. Sayı zaten doğru; sonraki doğal feed
                 // yenilemesinde kendiliğinden senkronize olur.
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1031,7 +1031,7 @@ class FeedViewModel @Inject constructor(
                 }
                 // Optimistic update zaten yukarıda (satır 921) uygulandı.
                 // Sunucu işlemi başarılı — ekstra UI güncellemesi gerekmez.
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1061,7 +1061,7 @@ class FeedViewModel @Inject constructor(
                     postRef.update("saves", FieldValue.increment(-1)).await()
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 savedIds = if (nowSaved) savedIds - post.id else savedIds + post.id
                 _posts.value = _posts.value.map {
                     if (it.id == post.id) it.copy(isSavedByMe = !nowSaved) else it
@@ -1106,7 +1106,7 @@ class FeedViewModel @Inject constructor(
                     )
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _commentError.value = "Yorumlar yüklenemedi: ${e.message}"
             }
         }
@@ -1157,7 +1157,7 @@ class FeedViewModel @Inject constructor(
                 }
                 loadComments(post.id)
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _commentError.value = "Yorum gönderilemedi: ${e.message}"
             }
         }
@@ -1189,7 +1189,7 @@ class FeedViewModel @Inject constructor(
                     if (it.id == postId) it.copy(commentsCount = maxOf(0, it.commentsCount - 1)) else it
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _commentError.value = "Yorum silinemedi: ${e.message}"
             }
         }
@@ -1208,7 +1208,7 @@ class FeedViewModel @Inject constructor(
                 _comments.value = _comments.value.map {
                     if (it.id == commentId) it.copy(text = newText.trim()) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1320,7 +1320,7 @@ class FeedViewModel @Inject constructor(
                         myRepostId     = "",
                     ) else it
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1370,6 +1370,7 @@ class FeedViewModel @Inject constructor(
                 }
                 if (recentImageCount >= dailyLimit) {
                     _uploadImageError.value = "24 saatte en fazla $dailyLimit fotoğraf paylaşabilirsin."
+                    com.heftreng.app.util.Analytics.event("photo_limit_hit")
                     _uploading.value = false
                     return@launch
                 }
@@ -1384,7 +1385,12 @@ class FeedViewModel @Inject constructor(
                 ref.putFile(compressedUri).await()
                 val url = ref.downloadUrl.await().toString()
                 createPost(text = text, title = title, category = category, imageURL = url, quoteText = quoteText, authorName = authorName, bookName = bookName, coverImg = coverImg, type = if (quoteText.isNotBlank()) "library_quote" else "")
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) {
+                // Eskiden hata sessizce yutuluyordu → kullanıcı "fotoğraf paylaşılmıyor" diyordu, biz de nedenini göremiyorduk.
+                com.heftreng.app.util.Analytics.recordError(e, "upload_image_post")
+                com.heftreng.app.util.Analytics.event("photo_upload_failed", "reason" to e.javaClass.simpleName)
+                _uploadImageError.value = "Fotoğraf yüklenemedi. Bağlantını kontrol edip tekrar dene."
+            }
             finally { _uploading.value = false }
         }
     }
@@ -1486,7 +1492,7 @@ class FeedViewModel @Inject constructor(
                         resolvedBookId   = bid
                     } catch (e: Exception) {
                         libraryLinkFailed = true
-                        e.printStackTrace()
+                        com.heftreng.app.util.Analytics.recordError(e)
                     }
                 }
                 // Kitap kapak resmini çek — paylaşım kartında göstermek için
@@ -1536,6 +1542,16 @@ class FeedViewModel @Inject constructor(
                     "ts"              to Timestamp.now(),
                 )).await()
 
+                com.heftreng.app.util.Analytics.event(
+                    "post_created",
+                    "kind" to when {
+                        quoteText.isNotBlank() -> "quote"
+                        imageURL.isNotBlank()  -> "image"
+                        linkUrl.isNotBlank()   -> "link"
+                        else                   -> "text"
+                    },
+                )
+
                 // Mention edilen kullanıcılara bildirim gönder (yorumlardaki mention mantığıyla aynı desen)
                 mentions.distinct().forEach { mentionedUid ->
                     if (mentionedUid.isNotBlank() && mentionedUid != uid) {
@@ -1558,7 +1574,7 @@ class FeedViewModel @Inject constructor(
                         )
                     } catch (e: Exception) {
                         libraryLinkFailed = true
-                        e.printStackTrace()
+                        com.heftreng.app.util.Analytics.recordError(e)
                     }
                 }
 
@@ -1567,7 +1583,7 @@ class FeedViewModel @Inject constructor(
                 }
 
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _createPostError.value = "Gönderi paylaşılamadı: ${e.message}"
             } finally {
                 _createPostLoading.value = false
@@ -1649,7 +1665,7 @@ class FeedViewModel @Inject constructor(
                 // fonksiyon sessizce hiçbir şey yapmaz.
                 library.deleteQuoteByFeedPostId(postId)
                 library.deleteReviewByFeedPostId(postId)
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1662,7 +1678,7 @@ class FeedViewModel @Inject constructor(
                 firestore.collection("feed").document(postId)
                     .update(mapOf("text" to newText.trim(), "title" to newTitle.trim())).await()
                 _posts.value = _posts.value.map { if (it.id == postId) it.copy(text = newText.trim(), title = newTitle.trim()) else it }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1700,7 +1716,7 @@ class FeedViewModel @Inject constructor(
                         library.updateQuoteTextByFeedPostId(postId, newQuoteText.trim())
                     } catch (_: Exception) {}
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1751,7 +1767,7 @@ class FeedViewModel @Inject constructor(
 
                 fetchSuggestedUsersPage(page = 0)
                 suggestionsLoaded = true
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1759,7 +1775,7 @@ class FeedViewModel @Inject constructor(
         if (page < 0) return
         viewModelScope.launch {
             try { fetchSuggestedUsersPage(page) }
-            catch (e: Exception) { e.printStackTrace() }
+            catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -1927,7 +1943,7 @@ class FeedViewModel @Inject constructor(
                 // Hata: geri al — kişiyi listeye tekrar ekle
                 _followingUids.value  = _followingUids.value - targetUid
                 loadSuggestedUsers(forceReload = true)
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
             }
         }
     }
@@ -1995,7 +2011,7 @@ class FeedViewModel @Inject constructor(
                     }
                 } // if (uid.isNotEmpty())
             } catch (e: Exception) {
-                e.printStackTrace()
+                com.heftreng.app.util.Analytics.recordError(e)
                 _postNotFound.value = postId
             } finally {
                 _fetchingPostIds.remove(postId)
@@ -2059,7 +2075,7 @@ class FeedViewModel @Inject constructor(
                 if (bookAuthorUid.isNotBlank() && bookAuthorUid != uid) {
                     sendNotif(bookAuthorUid, "repost", "", chapterTitle, chapterId)
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -2104,7 +2120,7 @@ class FeedViewModel @Inject constructor(
                     "ts"     to Timestamp.now(),
                 )).await()
                 onResult(true)
-            } catch (e: Exception) { e.printStackTrace(); onResult(false) }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e); onResult(false) }
         }
     }
 
@@ -2147,7 +2163,7 @@ class FeedViewModel @Inject constructor(
                     "ts"     to Timestamp.now(),
                 )).await()
                 onResult(true)
-            } catch (e: Exception) { e.printStackTrace(); onResult(false) }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e); onResult(false) }
         }
     }
 
@@ -2192,7 +2208,7 @@ class FeedViewModel @Inject constructor(
                     "ts"     to Timestamp.now(),
                 )).await()
                 onResult(true)
-            } catch (e: Exception) { e.printStackTrace(); onResult(false) }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e); onResult(false) }
         }
     }
 
@@ -2237,7 +2253,7 @@ class FeedViewModel @Inject constructor(
                 "read"      to false,
                 "ts"        to Timestamp.now(),
             )).await()
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
     }
 
     // Keşfet → Alıntılar şeridi.

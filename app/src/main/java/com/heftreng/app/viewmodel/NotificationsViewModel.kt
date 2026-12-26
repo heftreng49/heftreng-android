@@ -109,7 +109,7 @@ class NotificationsViewModel @Inject constructor(
                     _notifications.value = parseNotifs(uid, snap.documents)
                     _unreadCount.value = _notifications.value.count { !it.read }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }
@@ -132,7 +132,7 @@ class NotificationsViewModel @Inject constructor(
                     _notifications.value = parseNotifs(uid, snap.documents)
                     _unreadCount.value = _notifications.value.count { !it.read }
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _refreshing.value = false }
         }
     }
@@ -185,7 +185,7 @@ class NotificationsViewModel @Inject constructor(
                 firestore.collection("userNotifs").document(uid)
                     .collection("msgs").document(notifId)
                     .update("read", true).await()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -203,7 +203,7 @@ class NotificationsViewModel @Inject constructor(
                     chunk.forEach { n -> batch.update(col.document(n.id), "read", true) }
                     batch.commit().await()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -260,7 +260,7 @@ class NotificationsViewModel @Inject constructor(
                         "url"       to "", "read" to false, "ts" to com.google.firebase.Timestamp.now(),
                     )).await()
                 } catch (_: Exception) {}
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -284,7 +284,7 @@ class NotificationsViewModel @Inject constructor(
                             .update("read", true, "status", "declined").await()
                     } catch (_: Exception) {}
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 

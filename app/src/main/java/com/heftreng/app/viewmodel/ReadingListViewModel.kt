@@ -72,7 +72,7 @@ class ReadingListViewModel @Inject constructor(
                     map.getOrPut(ent.status) { mutableListOf() }.add(ent)
                 }
                 _entries.value = map
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
             finally { _loading.value = false }
         }
     }
@@ -99,7 +99,7 @@ class ReadingListViewModel @Inject constructor(
                     )
                 }
                 load()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -153,7 +153,7 @@ class ReadingListViewModel @Inject constructor(
                     )
                 }
                 load()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 
@@ -185,7 +185,7 @@ class ReadingListViewModel @Inject constructor(
                     )
                 )
                 load()
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
         }
     }
 }

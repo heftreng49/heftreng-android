@@ -11,3 +11,7 @@
 -dontwarn com.facebook.infer.annotation.**
 -dontwarn com.facebook.ads.**
 -keep class com.facebook.infer.annotation.** { *; }
+
+# ── Crashlytics: okunabilir stack trace (mapping dosyasını Gradle eklentisi yükler) ──
+-keepattributes SourceFile,LineNumberTable
+-keep public class * extends java.lang.Exception

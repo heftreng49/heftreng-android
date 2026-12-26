@@ -210,6 +210,7 @@ class AuthViewModel @Inject constructor(
                     // Yeni kullanıcı: Google profilini Firestore'a yaz
                     createUserDoc(user)
                     acceptTerms(method = "google_register")
+                    com.heftreng.app.util.Analytics.event("sign_up", "method" to "google")
                 } else {
                     // Eski kullanıcı: sadece lastSeen güncelle
                     // displayName/photoURL'e dokunma — kullanıcı uygulama içinde değiştirmiş olabilir
@@ -234,6 +235,7 @@ class AuthViewModel @Inject constructor(
                     updates["signInMethod"] = "google"
                     firestore.collection("users").document(user.uid).update(updates)
                     acceptTerms(method = "google_login")
+                    com.heftreng.app.util.Analytics.event("login", "method" to "google")
                 }
                 _currentUser.value = user
                 syncFcmToken(user.uid)
@@ -275,6 +277,7 @@ class AuthViewModel @Inject constructor(
                     auth.signOut()
                     _verificationPending.value = true
                     _error.value = "EMAIL_NOT_VERIFIED" // AuthScreen bu kodu yakalar
+                    com.heftreng.app.util.Analytics.event("login_blocked_unverified")
                     android.util.Log.d("AuthVM", "signInWithEmail: verificationPending=true, EMAIL_NOT_VERIFIED set edildi")
                     return@launch
                 }
@@ -282,6 +285,7 @@ class AuthViewModel @Inject constructor(
                 syncFcmToken(user.uid)
                 syncEmailVerified(user) // Firestore'u güncelle
                 acceptTerms(method = "email_login")
+                com.heftreng.app.util.Analytics.event("login", "method" to "email")
                 // ── Tek Firestore çağrısı: displayName hem Auth'a hem saveAccount'a ──
                 val userDoc  = try { firestore.collection("users").document(user.uid).get().await() } catch (_: Exception) { null }
                 val nameFromDb = userDoc?.getString("displayName")?.takeIf { it.isNotBlank() }
@@ -326,6 +330,7 @@ class AuthViewModel @Inject constructor(
         password: String,
         tag: String = "AuthVM",
     ) {
+        com.heftreng.app.util.Analytics.event("sign_up", "method" to "email")
         try {
             createUserDoc(user, displayName)
             syncFcmToken(user.uid)
@@ -481,7 +486,7 @@ class AuthViewModel @Inject constructor(
                 displayName = name
             }
             user.updateProfile(profileUpdates).await()
-        } catch (e: Exception) { e.printStackTrace() }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) }
 
         // 2. Firestore users koleksiyonuna yaz
         val username = generateUniqueUsername(name)

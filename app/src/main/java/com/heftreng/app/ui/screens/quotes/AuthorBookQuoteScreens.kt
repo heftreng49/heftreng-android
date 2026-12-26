@@ -1086,7 +1086,7 @@ private fun LegacyQuoteListPage(
                     feedVm.getQuotesAsPostsByBookName(value)
                 }
             } else emptyList()
-        } catch (e: Exception) { e.printStackTrace() } finally { loading = false }
+        } catch (e: Exception) { com.heftreng.app.util.Analytics.recordError(e) } finally { loading = false }
     }
 
     Scaffold(
