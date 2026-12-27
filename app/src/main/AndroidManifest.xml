@@ -133,6 +133,19 @@
             </intent-filter>
         </service>
 
+        <!-- Ana ekran widget'ı: günün kelimesi + seri + günün alıntısı -->
+        <receiver
+            android:name=".widget.HeftrengWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/heftreng_widget_info" />
+        </receiver>
+
         <!-- Bildirimden doğrudan yanıt (Quick Reply) receiver -->
         <receiver
             android:name=".utils.ReplyReceiver"

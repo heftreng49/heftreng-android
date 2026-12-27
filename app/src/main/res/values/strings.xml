@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Heft Reng Kurdî</string>
+    <string name="widget_label">Heftreng</string>
+    <string name="widget_description">Günün kelimesi, serin ve günün alıntısı</string>
     <string name="default_web_client_id">854520441903-c8n3ugstsv6pgk6getrqo543nd0lv7qc.apps.googleusercontent.com</string>
 </resources>

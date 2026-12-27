@@ -188,6 +188,7 @@ dependencies {
 
     // WorkManager — Günlük Kurdî ders hatırlatıcısı
     implementation("androidx.work:work-runtime-ktx:2.9.1")
+    implementation(libs.glance.appwidget)
 
     // Markdown render — CMS sayfaları (Kullanım Koşulları, Gizlilik, Hakkında)
     implementation("io.noties.markwon:core:4.6.2")

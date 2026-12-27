@@ -56,6 +56,8 @@ class KurdiReminderWorker(
         fun recordLessonDone(context: Context) {
             context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                 .edit().putLong(KEY_LAST_LESSON, System.currentTimeMillis()).apply()
+            // Widget'taki seri / "bugün tamamlandı" bilgisi güncellensin
+            try { com.heftreng.app.widget.WidgetUpdateWorker.refreshNow(context) } catch (_: Exception) {}
         }
 
         private fun createChannel(context: Context) {
