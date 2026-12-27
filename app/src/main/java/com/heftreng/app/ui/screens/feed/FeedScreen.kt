@@ -549,7 +549,7 @@ fun FeedScreen(
                                     }
                                 }
                             },
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = HeftSurface),
+                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
                         )
                     },
                 ) { pad ->
@@ -838,20 +838,16 @@ fun FeedScreen(
             TabRow(
                 selectedTabIndex = selectedFeedTab,
                 containerColor   = Background,
-                contentColor     = Amber,
+                contentColor     = OnBackground,
                 divider          = { HorizontalDivider(color = Divider, thickness = 0.5.dp) },
                 indicator        = { tabPositions ->
                     Box(
                         Modifier
                             .tabIndicatorOffset(tabPositions[selectedFeedTab])
                             .padding(horizontal = 28.dp)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                            .background(
-                                brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                    listOf(Color(0xFF6C8EFF), Color(0xFF38BDF8))
-                                )
-                            )
+                            .height(3.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(com.heftreng.app.ui.theme.HeftAccent)
                     )
                 },
             ) {

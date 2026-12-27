@@ -594,7 +594,7 @@ fun MessageDetailScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = HeftSurface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
             )
         },
         bottomBar = {

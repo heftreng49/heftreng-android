@@ -254,12 +254,16 @@ fun LibraryScreen(
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor   = Background,
-                    contentColor     = Primary,
+                    contentColor     = OnBackground,
                     indicator        = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color    = Primary,
-                        )
+                        Box(
+                        Modifier
+                            .tabIndicatorOffset(tabPositions[selectedTab])
+                            .padding(horizontal = 28.dp)
+                            .height(3.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(com.heftreng.app.ui.theme.HeftAccent)
+                    )
                     },
                 ) {
                     tabs.forEachIndexed { index, title ->
@@ -271,7 +275,7 @@ fun LibraryScreen(
                                     text       = title,
                                     fontSize   = 13.sp,
                                     maxLines   = 1,
-                                    color      = if (selectedTab == index) Primary else Muted,
+                                    color      = if (selectedTab == index) OnBackground else Muted,
                                     fontWeight = if (selectedTab == index) FontWeight.SemiBold else FontWeight.Normal,
                                 )
                             },

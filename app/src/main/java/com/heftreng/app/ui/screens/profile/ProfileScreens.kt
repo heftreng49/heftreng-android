@@ -458,17 +458,13 @@ fun ProfileScreen(
                     divider          = { androidx.compose.material3.HorizontalDivider(color = Divider, thickness = 0.5.dp) },
                     indicator = { tabPositions ->
                         Box(
-                            Modifier
-                                .tabIndicatorOffset(tabPositions[selectedTab])
-                                .padding(horizontal = 24.dp)
-                                .height(2.5.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp))
-                                .background(
-                                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                        listOf(androidx.compose.ui.graphics.Color(0xFF8B5CF6), androidx.compose.ui.graphics.Color(0xFFEC4899))
-                                    )
-                                )
-                        )
+                        Modifier
+                            .tabIndicatorOffset(tabPositions[selectedTab])
+                            .padding(horizontal = 28.dp)
+                            .height(3.dp)
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(com.heftreng.app.ui.theme.HeftAccent)
+                    )
                     }
                 ) {
                     tabs.forEachIndexed { i, title ->

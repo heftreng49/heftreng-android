@@ -91,10 +91,10 @@ fun SearchScreen(
                         placeholder   = { Text(if (language == "ku") "Bikarhêner, nivîs, pirtûk..." else "Kullanıcı, gönderi, kitap...", color = Muted, fontSize = 13.sp) },
                         singleLine    = true,
                         modifier      = Modifier.fillMaxWidth(),
-                        shape         = RoundedCornerShape(24.dp),
+                        shape         = RoundedCornerShape(28.dp),
                         colors        = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor      = Amber,
-                            unfocusedBorderColor    = Divider,
+                            focusedBorderColor      = Color.Transparent,
+                            unfocusedBorderColor    = Color.Transparent,
                             focusedTextColor        = OnBackground,
                             unfocusedTextColor      = OnBackground,
                             unfocusedContainerColor = SurfaceVar,
@@ -129,9 +129,9 @@ fun SearchScreen(
                 TabRow(
                     selectedTabIndex = activeTab,
                     containerColor   = Background,
-                    contentColor     = Amber,
+                    contentColor     = HeftAccent,
                     indicator = { positions ->
-                        Box(Modifier.tabIndicatorOffset(positions[activeTab]).height(2.dp).background(Amber))
+                        Box(Modifier.tabIndicatorOffset(positions[activeTab]).height(2.dp).background(HeftAccent))
                     }
                 ) {
                     tabs.forEach { (label, icon, idx) ->
@@ -271,13 +271,8 @@ private fun SearchResultRow(result: SearchResult, language: String = "tr", onCli
     Row(
         modifier          = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp), clip = false,
-                    ambientColor = Color(0x0F000000), spotColor = Color(0x0F6C8EFF))
-            .clip(RoundedCornerShape(16.dp))
-            .background(HeftCard)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val isCircle = result.type == "user" || result.type == "library_author"
@@ -285,15 +280,9 @@ private fun SearchResultRow(result: SearchResult, language: String = "tr", onCli
         // Avatar / Kapak — gradient halka
         Box(
             modifier         = Modifier
-                .size(46.dp)
-                .shadow(elevation = 4.dp, shape = shape, clip = false)
+                .size(50.dp)
                 .clip(shape)
-                .background(
-                    Brush.linearGradient(listOf(Color(0xFF6C8EFF), Color(0xFF38BDF8)))
-                )
-                .padding(1.5.dp)
-                .clip(shape)
-                .background(HeftCard),
+                .background(SurfaceVar),
             contentAlignment = Alignment.Center,
         ) {
             if (result.imageUrl.isNotBlank()) {
@@ -343,24 +332,16 @@ private fun SuggestionRow(user: User, language: String = "tr", onClick: () -> Un
     Row(
         modifier          = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .shadow(elevation = 4.dp, shape = RoundedCornerShape(16.dp), clip = false,
-                    ambientColor = Color(0x0F6C8EFF), spotColor = Color(0x0F6C8EFF))
-            .clip(RoundedCornerShape(16.dp))
-            .background(HeftCard)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Gradient halka avatar
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(50.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color(0xFF6C8EFF), Color(0xFF38BDF8))))
-                .padding(1.5.dp)
-                .clip(CircleShape)
-                .background(HeftCard),
+                .background(SurfaceVar),
             contentAlignment = Alignment.Center,
         ) {
             AsyncImage(
