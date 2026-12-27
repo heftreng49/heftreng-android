@@ -1243,7 +1243,9 @@ fun FeedScreen(
                         onClick          = { showFabMenu = true },
                         modifier         = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(end = 20.dp, bottom = 24.dp),
+                            // yüzen alt bar (54dp + 10dp boşluk) üstünde dursun
+                            .navigationBarsPadding()
+                            .padding(end = 20.dp, bottom = 80.dp),
                         containerColor   = Primary,
                         contentColor     = androidx.compose.ui.graphics.Color.White,
                         shape            = CircleShape,
