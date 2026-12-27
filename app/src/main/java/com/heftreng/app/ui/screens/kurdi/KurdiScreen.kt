@@ -20,6 +20,10 @@ package com.heftreng.app.ui.screens.kurdi
 import androidx.compose.animation.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import com.heftreng.app.ui.component.collapsibleHeader
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
@@ -418,12 +422,17 @@ fun KurdiScreen(
         return
     }
 
+    // Instagram mantığı: aşağı kaydırınca başlık + XP kartı gizlenir, yukarı kaydırınca döner.
+    // Sekmeler sabit kalır, böylece ders listesi daha geniş bir alan kullanır.
+    val kurdiHide = remember { com.heftreng.app.ui.component.HideOnScrollState(limitPx = 450f) }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Background)
             .statusBarsPadding()
+            .nestedScroll(kurdiHide.connection)
     ) {
+        Column(Modifier.collapsibleHeader(kurdiHide)) {
         // Başlık
         Text(
             Strings.kurdiTitle(language),
@@ -513,34 +522,35 @@ fun KurdiScreen(
         }
 
         Spacer(Modifier.height(8.dp))
+        } // collapsible header
 
-        // Sekmeler
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor   = Background,
-            contentColor     = Primary,
-            indicator        = { tabPositions ->
-                if (tabPositions.isNotEmpty() && selectedTab < tabPositions.size) {
-                    Box(
-                        Modifier
-                            .tabIndicatorOffset(tabPositions[selectedTab])
-                            .height(2.dp)
-                            .background(Primary)
-                    )
-                }
-            },
+        // Sekmeler — hap (pill) biçimi
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             tabs.forEachIndexed { i, title ->
-                Tab(
-                    selected               = selectedTab == i,
-                    onClick                = { selectedTab = i },
-                    text                   = { Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-                    selectedContentColor   = Primary,
-                    unselectedContentColor = Muted,
-                )
+                val sel = selectedTab == i
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (sel) Primary else com.heftreng.app.ui.theme.HeftSurface)
+                        .clickable { selectedTab = i; kurdiHide.show() }
+                        .padding(horizontal = 18.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        title,
+                        fontSize   = 13.sp,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                        color      = if (sel) Color.White else Muted,
+                    )
+                }
             }
         }
-
         // İçerik
         when (selectedTab) {
             0 -> UnitsTab(
@@ -791,7 +801,7 @@ private fun GamesTab(language: String, vm: KurdiViewModel) {
 
     androidx.compose.foundation.lazy.LazyColumn(
         modifier            = Modifier.fillMaxSize(),
-        contentPadding      = PaddingValues(bottom = 32.dp),
+        contentPadding      = PaddingValues(bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
         // Başlık banner
@@ -1398,7 +1408,7 @@ private fun LeaderboardTab(
                 }
             }
 
-            else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+            else -> LazyColumn(contentPadding = PaddingValues(bottom = 110.dp)) {
                 items(entries, key = { it.uid }) { entry ->
                     val rankColor = when (entry.rank) {
                         1 -> gold
@@ -1796,7 +1806,7 @@ private fun UnitsTab(
         LazyColumn(
             state          = kurdiListState,
             modifier       = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(bottom = 110.dp),
         ) {
             // Günlük hedef kartı
             item {
