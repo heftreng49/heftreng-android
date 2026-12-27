@@ -149,7 +149,7 @@ fun ConversationsScreen(
                             Strings.messagesTitle(language),
                             fontWeight = FontWeight.ExtraBold,
                             color      = OnBackground,
-                            fontSize   = 17.sp,
+                            fontSize   = 22.sp,
                         )
                     }
                 },
@@ -167,7 +167,7 @@ fun ConversationsScreen(
                         Icon(Icons.Default.Create, null, tint = Primary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = HeftSurface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
             )
         }
     ) { padding ->
@@ -228,36 +228,24 @@ fun ConversationsScreen(
                 ) {
                     items(filtered, key = { it.id }) { conv ->
                         val unread = conv.unreadCount > 0
+                        // Instagram DM tarzı: düz satır, kart/gölge yok, sağda mavi nokta
                         Row(
                             modifier = Modifier
+                                .animateItem()
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                                .shadow(
-                                    elevation    = if (unread) 6.dp else 3.dp,
-                                    shape        = RoundedCornerShape(18.dp),
-                                    clip         = false,
-                                    ambientColor = if (unread) Color(0x1A6C8EFF) else Color(0x0A000000),
-                                    spotColor    = if (unread) Color(0x1A6C8EFF) else Color(0x0A000000),
-                                )
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(HeftCard)
                                 .combinedClickable(
                                     onClick      = { navController.navigate(Screen.MessageDetail.go(conv.id)) },
                                     onLongClick  = { convToDelete = conv.id },
                                 )
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
-                            // Gradient halka avatar
                             Box(
                                 modifier = Modifier
-                                    .size(50.dp)
+                                    .size(58.dp)
                                     .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(Color(0xFF6C8EFF), Color(0xFF38BDF8))))
-                                    .padding(2.dp)
-                                    .clip(CircleShape)
-                                    .background(HeftCard),
+                                    .background(SurfaceVar),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 val photo = conv.otherUser?.photoURL
@@ -267,56 +255,50 @@ fun ConversationsScreen(
                                 } else {
                                     Text(
                                         conv.otherUser?.displayName?.firstOrNull()?.uppercase() ?: "?",
-                                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp
+                                        color = OnBackground, fontWeight = FontWeight.Bold, fontSize = 20.sp
                                     )
                                 }
                             }
 
-                            // Tema: .msgp-conv-body
                             Column(modifier = Modifier.weight(1f)) {
-                                // .msgp-conv-name, .msgp-conv-name.unread
                                 Text(
                                     conv.otherUser?.displayName?.ifBlank { conv.otherUser?.email } ?: if (ku) "Bikarhêner" else "Kullanıcı",
-                                    fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.Bold,
+                                    fontWeight = if (unread) FontWeight.ExtraBold else FontWeight.SemiBold,
                                     color      = OnBackground,
-                                    fontSize   = 14.sp,
+                                    fontSize   = 15.sp,
                                     maxLines   = 1,
                                     overflow   = TextOverflow.Ellipsis,
                                 )
-                                // .msgp-conv-last, .msgp-conv-last.unread
-                                if (conv.lastMessage.isNotBlank())
+                                Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        conv.lastMessage,
-                                        color    = if (unread) OnBackground else Muted,
+                                        conv.lastMessage.ifBlank { if (ku) "Peyam" else "Mesaj" },
+                                        color      = if (unread) OnBackground else Muted,
                                         fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        fontSize   = 13.sp,
+                                        maxLines   = 1,
+                                        overflow   = TextOverflow.Ellipsis,
+                                        modifier   = Modifier.weight(1f, fill = false),
                                     )
-                            }
-
-                            // Tema: .msgp-conv-meta — sağ taraf
-                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                if (conv.lastMessageAt != null) {
-                                    // .msgp-conv-time
-                                    Text(formatTime(conv.lastMessageAt, language), color = Muted, fontSize = 10.sp)
-                                }
-                                // .msgp-unread-dot
-                                if (unread) {
-                                    Box(
-                                        modifier         = Modifier
-                                            .defaultMinSize(minWidth = 19.dp)
-                                            .height(19.dp)
-                                            .clip(RoundedCornerShape(99.dp))
-                                            .background(Primary),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(conv.unreadCount.toString(), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    if (conv.lastMessageAt != null) {
+                                        Text(
+                                            " · " + formatTime(conv.lastMessageAt, language),
+                                            color    = Muted,
+                                            fontSize = 12.sp,
+                                            maxLines = 1,
+                                        )
                                     }
                                 }
                             }
+
+                            if (unread) {
+                                Box(
+                                    Modifier
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(Primary)
+                                )
+                            }
                         }
-                        HorizontalDivider(color = Divider, thickness = 0.5.dp)
                     }
                 }
             }
@@ -880,11 +862,11 @@ fun MessageDetailScreen(
                                     color = Muted, fontSize = 13.sp)
                             },
                             modifier  = Modifier.weight(1f),
-                            shape     = RoundedCornerShape(20.dp),
+                            shape     = RoundedCornerShape(28.dp),
                             maxLines  = 4,
                             colors    = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor      = Primary,
-                                unfocusedBorderColor    = Divider,
+                                focusedBorderColor      = Color.Transparent,
+                                unfocusedBorderColor    = Color.Transparent,
                                 focusedTextColor        = OnBackground,
                                 unfocusedTextColor      = OnBackground,
                                 unfocusedContainerColor = SurfaceVar,
@@ -1418,10 +1400,10 @@ private fun MsgRow(
                     .fillMaxWidth(0.78f)
                     .clip(
                         RoundedCornerShape(
-                            topStart    = 16.dp,
-                            topEnd      = 16.dp,
-                            bottomStart = if (isMine) 16.dp else 3.dp,
-                            bottomEnd   = if (isMine) 3.dp  else 16.dp,
+                            topStart    = 22.dp,
+                            topEnd      = 22.dp,
+                            bottomStart = if (isMine) 22.dp else 6.dp,
+                            bottomEnd   = if (isMine) 6.dp  else 22.dp,
                         )
                     )
                     .then(
@@ -1430,10 +1412,9 @@ private fun MsgRow(
                         else if (isMine)
                             Modifier.background(Brush.linearGradient(listOf(PrimaryLight, Primary)))
                         else
-                            Modifier.background(SurfaceVar).border(1.dp, Divider, RoundedCornerShape(
-                                topStart = 16.dp, topEnd = 16.dp, bottomStart = 3.dp, bottomEnd = 16.dp))
+                            Modifier.background(SurfaceVar)
                     )
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .padding(horizontal = 14.dp, vertical = 9.dp)
             ) {
                 if (msg.deleted) {
                     Text(Strings.deleted(language),
