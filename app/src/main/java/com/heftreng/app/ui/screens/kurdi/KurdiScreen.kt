@@ -971,6 +971,7 @@ private fun BuildGameScreen(
     vm      : KurdiViewModel,
     onBack  : () -> Unit,
 ) {
+    com.heftreng.app.ui.component.HideBottomBarWhileVisible()
     val ku                          = language == "ku"
     val exercises: List<KfExercise> by vm.buildGameExercises.collectAsState()
     val loading  : Boolean          by vm.buildGameLoading.collectAsState()
@@ -2481,6 +2482,7 @@ fun LessonScreen(
     onComplete   : (Int) -> Unit,
     onClose      : () -> Unit,
 ) {
+    com.heftreng.app.ui.component.HideBottomBarWhileVisible()
     val lesson    = activeLesson.lesson
     val vocab     = activeLesson.vocab
     val exercises = activeLesson.exercises
@@ -3691,7 +3693,7 @@ private fun GrammarTab(
                 shape            = RoundedCornerShape(16.dp),
                 modifier         = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 20.dp, bottom = 20.dp),
+                    .padding(end = 20.dp, bottom = 90.dp),
             ) {
                 Row(
                     verticalAlignment    = Alignment.CenterVertically,

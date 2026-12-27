@@ -369,7 +369,7 @@ fun ProfileScreen(
         LazyColumn(
             state          = listState,
             modifier       = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(bottom = 80.dp),
+            contentPadding = PaddingValues(bottom = 110.dp),
         ) {
 
             // ── 1. Profil başlığı ────────────────────────────────────────

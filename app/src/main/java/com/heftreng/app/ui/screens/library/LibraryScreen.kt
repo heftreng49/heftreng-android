@@ -281,7 +281,9 @@ fun LibraryScreen(
             }
         },
         floatingActionButton = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {
+            Column(
+                modifier = Modifier.padding(bottom = 72.dp), // yüzen alt barın üstünde dursun
+                verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {
                 // Admin: sekmeye göre yazar/kitap ekle
                 if (isAdmin) {
                     when (selectedTab) {
@@ -504,7 +506,7 @@ private fun LibraryQuotesTab(
         }
     }
 
-    LazyColumn(state = quotesListState, contentPadding = PaddingValues(vertical = 0.dp)) {
+    LazyColumn(state = quotesListState, contentPadding = PaddingValues(top = 0.dp, bottom = 110.dp)) {
         if (isOffline) {
             item(key = "offline_banner") {
                 Row(
@@ -591,7 +593,7 @@ private fun LibraryReviewsTab(
             }
     }
     val actions = BookCardActions(vm = vm, navController = navController)
-    LazyColumn(state = reviewsListState, contentPadding = PaddingValues(vertical = 8.dp)) {
+    LazyColumn(state = reviewsListState, contentPadding = PaddingValues(top = 8.dp, bottom = 110.dp)) {
         itemsIndexed(reviews, key = { _, r -> r.id }) { index, review ->
             BookReviewCard(review = review, actions = actions, language = language)
             adPlan[index]?.let { placement ->
@@ -634,7 +636,7 @@ private fun LibraryAuthorsTab(
     }
     LazyColumn(
         state               = authorsListState,
-        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding      = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         itemsIndexed(authors, key = { _, a -> a.id }) { index, author ->
@@ -693,7 +695,7 @@ private fun LibraryBooksTab(
     }
     LazyVerticalGrid(
         columns             = GridCells.Fixed(2),
-        contentPadding      = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding      = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement   = Arrangement.spacedBy(16.dp),
     ) {
@@ -926,7 +928,7 @@ private fun LibAdminTextField(label: String, value: String, minLines: Int = 1, o
 @Composable
 private fun LibraryShimmerList() {
     LazyColumn(
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(6) {
@@ -949,7 +951,7 @@ private fun LibraryShimmerList() {
 private fun LibraryShimmerGrid() {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 110.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {

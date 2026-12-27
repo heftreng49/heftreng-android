@@ -401,7 +401,7 @@ fun HeftrangNavHost(
             }
         }
     }
-    val showBottom    = currentRoute in bottomNavRoutes
+    val showBottom    = currentRoute in bottomNavRoutes && !com.heftreng.app.ui.component.BottomBarController.hidden
 
     // ── Ekran izleme: route değişince ScreenTracker'a bildir ──────────────
     LaunchedEffect(currentRoute) {

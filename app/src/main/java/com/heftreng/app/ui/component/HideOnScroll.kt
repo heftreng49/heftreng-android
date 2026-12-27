@@ -44,3 +44,16 @@ fun Modifier.collapsibleHeader(state: HideOnScrollState): Modifier =
     }
 
 val LocalHideOnScroll = compositionLocalOf<HideOnScrollState?> { null }
+
+/** Tam ekran akışlar (ders, oyun) yüzen alt barı geçici olarak gizler. */
+object BottomBarController {
+    var hidden by androidx.compose.runtime.mutableStateOf(false)
+}
+
+@androidx.compose.runtime.Composable
+fun HideBottomBarWhileVisible() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        BottomBarController.hidden = true
+        onDispose { BottomBarController.hidden = false }
+    }
+}
