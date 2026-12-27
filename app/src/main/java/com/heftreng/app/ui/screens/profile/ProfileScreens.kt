@@ -45,6 +45,8 @@ import coil.compose.AsyncImage
 import com.heftreng.app.data.model.Post
 import com.heftreng.app.ui.i18n.Strings
 import com.heftreng.app.data.model.ReadingListEntry
+import com.heftreng.app.ui.component.readingShelfItems
+import com.heftreng.app.ui.component.readingEntryRoute
 import com.heftreng.app.data.model.Book
 import com.heftreng.app.data.model.User
 import com.heftreng.app.navigation.Screen
@@ -152,6 +154,7 @@ fun ProfileScreen(
         Strings.profileBooksAndSeries(language),
     )
     var selectedTab by remember { mutableIntStateOf(0) }
+    var rlStatusSel by remember { mutableStateOf(com.heftreng.app.viewmodel.RlStatus.READING) }
 
     // Mesaj navigate state — composable dışında navigate yapabilmek için
     var navigateToConv by remember { mutableStateOf<String?>(null) }
@@ -677,81 +680,19 @@ fun ProfileScreen(
                     }
                 }
 
-                // ─── Okuma Listesi ────────────────────────────────────────
+                // ─── Okuma Listesi (Okuma Listesi ekranıyla aynı paylaşılan bileşen) ─────
                 1 -> {
-                    val allEmpty = rlEntries.values.all { it.isEmpty() }
-                    if (allEmpty) {
-                        item(key = "rl_empty") {
-                            Box(
-                                Modifier.fillMaxWidth().height(200.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        Icons.Default.LibraryBooks, null,
-                                        tint     = Muted,
-                                        modifier = Modifier.size(44.dp),
-                                    )
-                                    Spacer(Modifier.height(10.dp))
-                                    Text(Strings.profileReadingListEmpty(language), color = Muted)
-                                }
-                            }
-                        }
-                    } else {
-                        val statusKeys = listOf("okuyorum", "okumak_istiyorum", "okudum", "biraktim")
-                        val statuses: List<Pair<String, String>> = statusKeys.map { key -> key to Strings.readingStatus(language, key) }
-                        val statusColors = mapOf(
-                            "okuyorum"         to Color(0xFF2563EB),
-                            "okumak_istiyorum" to Color(0xFF7C3AED),
-                            "okudum"           to Color(0xFF059669),
-                            "biraktim"         to Color(0xFFDC2626),
-                        )
-                        statuses.forEach { (key, label) ->
-                            val list = rlEntries[key] ?: emptyList()
-                            if (list.isNotEmpty()) {
-                                val color = statusColors[key] ?: Amber
-                                item(key = "rl_header_$key") {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier          = Modifier.padding(
-                                            horizontal = 12.dp, vertical = 8.dp
-                                        ),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .size(8.dp)
-                                                .clip(RoundedCornerShape(2.dp))
-                                                .background(color)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            "$label (${list.size})",
-                                            color      = color,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize   = 13.sp,
-                                        )
-                                    }
-                                }
-                                items(list, key = { "rl_${it.sid}" }) { entry ->
-                                    RlEntryRow(
-                                        entry   = entry,
-                                        onClick = {
-                                            if (entry.source == "library")
-                                                navController.navigate("library_book_detail/${entry.sid}")
-                                            else
-                                                navController.navigate("serial/${entry.sid}")
-                                        },
-                                    )
-                                }
-                                item(key = "rl_div_$key") {
-                                    HorizontalDivider(
-                                        color    = Divider,
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    readingShelfItems(
+                        entries      = rlEntries,
+                        loading      = false,
+                        selected     = rlStatusSel,
+                        onSelect     = { rlStatusSel = it },
+                        isMine       = isMe,
+                        language     = language,
+                        onOpen       = { navController.navigate(readingEntryRoute(it)) },
+                        onRemove     = { rlVm.remove(it.sid) },
+                        onUpdatePage = { e, p -> rlVm.updateCurrentPage(e.sid, p) },
+                    )
                 }
             }
         }
