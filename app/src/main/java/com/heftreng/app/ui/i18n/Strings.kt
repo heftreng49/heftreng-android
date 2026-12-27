@@ -656,7 +656,6 @@ object Strings {
     // ── İçerik ve dil turu: kullanıcıya görünen, daha önce koda gömülü metinler ───────
     // zza verilmeyenler Kurmancî'ye düşer (t() varsayılanı)
     fun reviewWrite(l: String)       = t(l, "İnceleme Yaz", "Nirxandin Binivîse", ckb = "هەڵسەنگاندن بنووسە")
-    fun addQuote(l: String)          = t(l, "Alıntı Ekle", "Jêgirtek Zêde Bike", ckb = "وتەیەک زیاد بکە")
     fun aboutLabel(l: String)        = t(l, "Hakkında", "Derbarê", ckb = "دەربارە")
     fun quoteTextHint(l: String)     = t(l, "Alıntı metni…", "Nivîsa jêgirtê…", ckb = "دەقی وتە…")
     fun addAction(l: String)         = t(l, "Ekle", "Zêde bike", ckb = "زیاد بکە")
