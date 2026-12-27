@@ -137,7 +137,7 @@ fun FollowListSheet(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Default.Person, null, tint = Divider, modifier = Modifier.size(44.dp))
-                        Text("Henüz kimse yok", color = Muted, fontSize = 13.sp)
+                        Text(com.heftreng.app.ui.i18n.Strings.noOneYet(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 13.sp)
                     }
                 }
                 else -> LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -156,7 +156,7 @@ fun FollowListSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 TextButton(onClick = onLoadMore) {
-                                    Text("Daha Fazla Yükle", color = Primary, fontSize = 13.sp)
+                                    Text(com.heftreng.app.ui.i18n.Strings.loadMore(com.heftreng.app.ui.i18n.AppLanguage.code), color = Primary, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -213,7 +213,7 @@ fun LikerListSheet(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("❤️", fontSize = 32.sp)
-                        Text("Henüz beğeni yok", color = Muted, fontSize = 13.sp)
+                        Text(com.heftreng.app.ui.i18n.Strings.noLikesYet(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 13.sp)
                     }
                 }
                 else -> LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
@@ -259,7 +259,7 @@ fun FollowEntryRow(
                 onClick      = { showConfirm = true },
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                Text("Çıkar", color = androidx.compose.ui.graphics.Color(0xFFEF4444), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                Text(com.heftreng.app.ui.i18n.Strings.removeAction(com.heftreng.app.ui.i18n.AppLanguage.code), color = androidx.compose.ui.graphics.Color(0xFFEF4444), fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             }
         }
     }
@@ -267,16 +267,16 @@ fun FollowEntryRow(
     if (showConfirm) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showConfirm = false },
-            title = { Text("Takipçiyi çıkar", color = OnBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+            title = { Text(com.heftreng.app.ui.i18n.Strings.removeFollowerTitle(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
             text  = { Text("${entry.name.ifBlank { "Bu kullanıcı" }} artık seni takip edemeyecek.", color = Muted) },
             confirmButton = {
                 TextButton(onClick = { showConfirm = false; onRemove?.invoke() }) {
-                    Text("Çıkar", color = androidx.compose.ui.graphics.Color(0xFFEF4444), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(com.heftreng.app.ui.i18n.Strings.removeAction(com.heftreng.app.ui.i18n.AppLanguage.code), color = androidx.compose.ui.graphics.Color(0xFFEF4444), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirm = false }) {
-                    Text("İptal", color = Muted)
+                    Text(com.heftreng.app.ui.i18n.Strings.cancel(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted)
                 }
             },
             containerColor = HeftSurface,

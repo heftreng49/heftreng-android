@@ -356,7 +356,7 @@ fun BookDetailScreen(
                     showDeleteBook = false
                     navController.popBackStack()
                 }) {
-                    Text("Evet, Sil", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    Text(com.heftreng.app.ui.i18n.Strings.yesDelete(language), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -421,7 +421,7 @@ fun BookDetailScreen(
             text  = { Text("\"${ch.title}\" bölümünü silmek istediğine emin misin?", color = Muted) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteChapter(bookId, ch.id, type); chapterToDelete = null }) {
-                    Text("Sil", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    Text(com.heftreng.app.ui.i18n.Strings.delete(language), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

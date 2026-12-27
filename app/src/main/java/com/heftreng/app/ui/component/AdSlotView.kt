@@ -208,16 +208,11 @@ private fun AdLabel(onInfoClick: () -> Unit) {
 private fun AdInfoDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title            = { Text("Bu bir reklamdır") },
+        title            = { Text(com.heftreng.app.ui.i18n.Strings.adNoticeTitle(com.heftreng.app.ui.i18n.AppLanguage.code)) },
         text             = {
-            Text(
-                "Heftreng tamamen ücretsiz bir uygulamadır. Uygulamayı " +
-                "sürdürebilmek için Google AdMob aracılığıyla reklam " +
-                "gösteriyoruz.\n\nGördüğünüz içerik Google tarafından " +
-                "belirlenmektedir."
-            )
+            Text(com.heftreng.app.ui.i18n.Strings.adNoticeBody(com.heftreng.app.ui.i18n.AppLanguage.code))
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Tamam") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(com.heftreng.app.ui.i18n.Strings.ok(com.heftreng.app.ui.i18n.AppLanguage.code)) } },
     )
 }
 

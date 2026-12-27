@@ -245,6 +245,7 @@ fun HeftrangNavHost(
         }
     }
     val language    by settingsVm.language.collectAsState()
+    SideEffect { com.heftreng.app.ui.i18n.AppLanguage.code = language }
     // Soranî RTL — layout yönünü dinamik ayarla
     val layoutDirection = if (language == "ckb") LayoutDirection.Rtl else LayoutDirection.Ltr
     val totalUnread by msgsVm.totalUnread.collectAsState()

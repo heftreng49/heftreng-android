@@ -208,7 +208,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Text("📧", fontSize = 56.sp)
-                Text("Email Doğrulama", color = OnBackground,
+                Text(com.heftreng.app.ui.i18n.Strings.emailVerifyTitle(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground,
                     fontWeight = FontWeight.Bold, fontSize = 22.sp)
                 Text(
                     "Email adresinize bir doğrulama linki gönderdik. Lütfen gelen kutunuzu kontrol edin ve linke tıklayın.",
@@ -240,7 +240,7 @@ fun AuthScreen(
                     }
                 }
                 if (notYetError) {
-                    Text("Henüz doğrulanmamış. Lütfen email'inizdeki linke tıklayın.",
+                    Text(com.heftreng.app.ui.i18n.Strings.emailNotVerified(com.heftreng.app.ui.i18n.AppLanguage.code),
                         color = Color(0xFFEF4444), fontSize = 13.sp,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 }
@@ -262,15 +262,15 @@ fun AuthScreen(
                     if (loading)
                         CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                     else
-                        Text("✅ Email'i Doğruladım", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text(com.heftreng.app.ui.i18n.Strings.emailVerifiedBtn(com.heftreng.app.ui.i18n.AppLanguage.code), color = Color.White, fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick  = { vm.resendVerificationEmail() },
                     modifier = Modifier.fillMaxWidth(),
                     border   = androidx.compose.foundation.BorderStroke(1.dp, Amber.copy(alpha = 0.5f)),
-                ) { Text("Tekrar Gönder", color = Amber) }
+                ) { Text(com.heftreng.app.ui.i18n.Strings.resend(com.heftreng.app.ui.i18n.AppLanguage.code), color = Amber) }
                 TextButton(onClick = { showVerifySent = false; vm.clearVerificationSent(); vm.clearError(); vm.signOut() }) {
-                    Text("Geri Dön", color = Muted)
+                    Text(com.heftreng.app.ui.i18n.Strings.goBack(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted)
                 }
             }
         }

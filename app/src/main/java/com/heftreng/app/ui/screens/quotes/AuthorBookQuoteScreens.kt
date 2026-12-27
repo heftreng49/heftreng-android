@@ -649,7 +649,7 @@ fun LibraryBookDetailScreen(
                         onClick           = { showAddReview = true },
                         containerColor    = Amber,
                         contentColor      = Color(0xFF1A1040),
-                        text = { Text("İnceleme Yaz", fontWeight = FontWeight.Bold) },
+                        text = { Text(com.heftreng.app.ui.i18n.Strings.reviewWrite(language), fontWeight = FontWeight.Bold) },
                         icon = { Icon(Icons.Default.RateReview, null) },
                     )
                 } else {
@@ -657,7 +657,7 @@ fun LibraryBookDetailScreen(
                         onClick        = { showAddQuote = true },
                         containerColor = Primary,
                         contentColor   = Color.White,
-                        text = { Text("Alıntı Ekle", fontWeight = FontWeight.Bold) },
+                        text = { Text(com.heftreng.app.ui.i18n.Strings.addQuote(language), fontWeight = FontWeight.Bold) },
                         icon = { Icon(Icons.Default.FormatQuote, null) },
                     )
                 }
@@ -943,7 +943,7 @@ private fun LibraryBookHeader(
             Spacer(Modifier.height(14.dp))
             HorizontalDivider(color = Divider)
             Spacer(Modifier.height(10.dp))
-            Text("Hakkında", color = OnBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(com.heftreng.app.ui.i18n.Strings.aboutLabel(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
             Text(book.synopsis, color = OnSurface, fontSize = 14.sp, lineHeight = 21.sp)
         }
@@ -971,7 +971,7 @@ private fun AddQuoteDialog(
         onDismissRequest = onDismiss,
         containerColor   = HeftSurface,
         title = {
-            Text("Alıntı Ekle", color = OnBackground, fontWeight = FontWeight.Bold)
+            Text(com.heftreng.app.ui.i18n.Strings.addQuote(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -979,7 +979,7 @@ private fun AddQuoteDialog(
                 OutlinedTextField(
                     value         = text,
                     onValueChange = { text = it },
-                    placeholder   = { Text("Alıntı metni…", color = Muted) },
+                    placeholder   = { Text(com.heftreng.app.ui.i18n.Strings.quoteTextHint(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted) },
                     minLines      = 4,
                     modifier      = Modifier.fillMaxWidth(),
                     colors        = OutlinedTextFieldDefaults.colors(
@@ -996,11 +996,11 @@ private fun AddQuoteDialog(
                 onClick  = { if (text.isNotBlank()) onSubmit(text.trim()) },
                 enabled  = text.isNotBlank(),
             ) {
-                Text("Ekle", color = Primary, fontWeight = FontWeight.Bold)
+                Text(com.heftreng.app.ui.i18n.Strings.addAction(com.heftreng.app.ui.i18n.AppLanguage.code), color = Primary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("İptal", color = Muted) }
+            TextButton(onClick = onDismiss) { Text(com.heftreng.app.ui.i18n.Strings.cancel(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted) }
         },
     )
 }
@@ -1283,7 +1283,7 @@ fun RlStatusPickerDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor   = HeftSurface,
-        title = { Text("Okuma Durumu", color = OnBackground, fontWeight = FontWeight.Bold) },
+        title = { Text(com.heftreng.app.ui.i18n.Strings.readingStatusTitle(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground, fontWeight = FontWeight.Bold) },
         text  = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 options.forEach { (status, emoji, label) ->
@@ -1319,14 +1319,14 @@ fun RlStatusPickerDialog(
                         onClick  = onRemove,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Listeden Çıkar", color = Color(0xFFDC2626), fontSize = 13.sp)
+                        Text(com.heftreng.app.ui.i18n.Strings.removeFromList(com.heftreng.app.ui.i18n.AppLanguage.code), color = Color(0xFFDC2626), fontSize = 13.sp)
                     }
                 }
             }
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("İptal", color = Muted) }
+            TextButton(onClick = onDismiss) { Text(com.heftreng.app.ui.i18n.Strings.cancel(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted) }
         },
     )
 }
@@ -1612,7 +1612,7 @@ fun AuthorQuoteDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.FormatQuote, null, tint = Primary,
                         modifier = Modifier.size(22.dp))
-                    Text("Alıntı Ekle", color = OnBackground,
+                    Text(com.heftreng.app.ui.i18n.Strings.addQuote(com.heftreng.app.ui.i18n.AppLanguage.code), color = OnBackground,
                         fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 Text(authorName, color = Primary,
@@ -1623,7 +1623,7 @@ fun AuthorQuoteDialog(
                     value         = quoteText,
                     onValueChange = { quoteText = it },
                     modifier      = Modifier.fillMaxWidth().heightIn(min = 100.dp),
-                    placeholder   = { Text("Alıntı metni…", color = Muted) },
+                    placeholder   = { Text(com.heftreng.app.ui.i18n.Strings.quoteTextHint(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted) },
                     minLines      = 4,
                     colors        = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor      = Primary,
@@ -1651,7 +1651,7 @@ fun AuthorQuoteDialog(
                             trailingIcon  = {
                                 ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropExpanded)
                             },
-                            label  = { Text("Kitap", color = Muted, fontSize = 12.sp) },
+                            label  = { Text(com.heftreng.app.ui.i18n.Strings.bookLabel(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 12.sp) },
                             colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
                                 focusedBorderColor      = Amber,
                                 unfocusedBorderColor    = Divider,
@@ -1668,7 +1668,7 @@ fun AuthorQuoteDialog(
                             modifier = Modifier.background(HeftSurface),
                         ) {
                             DropdownMenuItem(
-                                text    = { Text("— Kitap seçme", color = Muted, fontSize = 13.sp) },
+                                text    = { Text(com.heftreng.app.ui.i18n.Strings.noBookSelected(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 13.sp) },
                                 onClick = { selectedBook = null; dropExpanded = false },
                             )
                             authorBooks.forEach { book ->
@@ -1692,7 +1692,7 @@ fun AuthorQuoteDialog(
                         value         = manualBook,
                         onValueChange = { manualBook = it },
                         modifier      = Modifier.fillMaxWidth(),
-                        label         = { Text("Kitap adı (isteğe bağlı)", color = Muted, fontSize = 12.sp) },
+                        label         = { Text(com.heftreng.app.ui.i18n.Strings.bookNameOptional(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 12.sp) },
                         colors        = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor      = Amber,
                             unfocusedBorderColor    = Divider,
@@ -1722,7 +1722,7 @@ fun AuthorQuoteDialog(
                             Text(selectedBook!!.title, color = Primary,
                                 fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
                                 modifier = Modifier.weight(1f))
-                            Text("✓ Kütüphane bağlandı", color = Primary,
+                            Text(com.heftreng.app.ui.i18n.Strings.libraryLinked(com.heftreng.app.ui.i18n.AppLanguage.code), color = Primary,
                                 fontSize = 11.sp)
                         }
                     }
@@ -1734,7 +1734,7 @@ fun AuthorQuoteDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("İptal", color = Muted)
+                        Text(com.heftreng.app.ui.i18n.Strings.cancel(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted)
                     }
                     Button(
                         onClick = {
@@ -1749,7 +1749,7 @@ fun AuthorQuoteDialog(
                             containerColor = Primary, contentColor = Color.White),
                         shape   = RoundedCornerShape(10.dp),
                     ) {
-                        Text("Ekle", fontWeight = FontWeight.Bold)
+                        Text(com.heftreng.app.ui.i18n.Strings.addAction(com.heftreng.app.ui.i18n.AppLanguage.code), fontWeight = FontWeight.Bold)
                     }
                 }
             }

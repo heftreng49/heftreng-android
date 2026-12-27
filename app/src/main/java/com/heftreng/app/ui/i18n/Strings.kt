@@ -653,4 +653,40 @@ object Strings {
     fun adFreeThanks(l: String) = t(l, "Teşekkürler! 1 saat reklamsız kullanım aktif.", "Spas! Bikaranîna 1 saetî ya bêreklam çalak e.", "Spas! 1 saetê bêreklam bikaranê aktîf o.", "سوپاس! کاتژمێرێک بەبێ ڕیکلام چالاک بوو.")
     fun rewardedInterstitialInfo(l: String) = t(l, "🎬 Reklamı izleyerek 1 saat reklamsız deneyim kazanacaksın", "🎬 Bi temaşekirina reklamê 1 saet ceribandina bêreklam qezenc dikî", "🎬 Bi reklamê vinênayışê 1 saete bêreklame qezenc kenê", "🎬 بە بینینی ڕیکلامەکە کاتژمێرێک بەبێ ڕیکلام بەدەستدەهێنیت")
 
+    // ── İçerik ve dil turu: kullanıcıya görünen, daha önce koda gömülü metinler ───────
+    // zza verilmeyenler Kurmancî'ye düşer (t() varsayılanı)
+    fun reviewWrite(l: String)       = t(l, "İnceleme Yaz", "Nirxandin Binivîse", ckb = "هەڵسەنگاندن بنووسە")
+    fun addQuote(l: String)          = t(l, "Alıntı Ekle", "Jêgirtek Zêde Bike", ckb = "وتەیەک زیاد بکە")
+    fun aboutLabel(l: String)        = t(l, "Hakkında", "Derbarê", ckb = "دەربارە")
+    fun quoteTextHint(l: String)     = t(l, "Alıntı metni…", "Nivîsa jêgirtê…", ckb = "دەقی وتە…")
+    fun addAction(l: String)         = t(l, "Ekle", "Zêde bike", ckb = "زیاد بکە")
+    fun readingStatusTitle(l: String)= t(l, "Okuma Durumu", "Rewşa Xwendinê", ckb = "دۆخی خوێندنەوە")
+    fun bookLabel(l: String)         = t(l, "Kitap", "Pirtûk", "Pirtûkî", "پڕتووک")
+    fun bookNameOptional(l: String)  = t(l, "Kitap adı (isteğe bağlı)", "Navê pirtûkê (bijare)", ckb = "ناوی پڕتووک (ئارەزوومەندانە)")
+    fun libraryLinked(l: String)     = t(l, "✓ Kütüphane bağlandı", "✓ Pirtûkxane hat girêdan", ckb = "✓ پڕتووکخانە بەستراوەتەوە")
+    fun noBookSelected(l: String)    = t(l, "— Kitap seçme", "— Pirtûk hilnebijêre", ckb = "— پڕتووک هەڵمەبژێرە")
+    fun noOneYet(l: String)          = t(l, "Henüz kimse yok", "Hê kes tune", ckb = "هێشتا کەس نییە")
+    fun loadMore(l: String)          = t(l, "Daha Fazla Yükle", "Zêdetir Bar Bike", ckb = "زیاتر باربکە")
+    fun noLikesYet(l: String)        = t(l, "Henüz beğeni yok", "Hê hezkirin tune", ckb = "هێشتا لایک نییە")
+    fun removeAction(l: String)      = t(l, "Çıkar", "Derxe", ckb = "دەریبکە")
+    fun removeFollowerTitle(l: String) = t(l, "Takipçiyi çıkar", "Şopînerê derxe", ckb = "شوێنکەوتوو دەربکە")
+    fun deleteAccountTitle(l: String)= t(l, "Hesabı Kalıcı Olarak Sil", "Hesabê Bi Tevahî Jê Bibe", ckb = "هەژمار بۆ هەمیشە بسڕەوە")
+    fun deleteAccountBtn(l: String)  = t(l, "Hesabı Sil", "Hesabê Jê Bibe", ckb = "هەژمار بسڕەوە")
+    fun deleteAccountSub(l: String)  = t(l, "Tüm verileriniz silinir, geri alınamaz", "Hemû daneyên te têne jêbirin, venagere", ckb = "هەموو داتاکانت دەسڕێنەوە، گەڕانەوەی نییە")
+    fun yesDelete(l: String)         = t(l, "Evet, Sil", "Erê, Jê Bibe", ckb = "بەڵێ، بیسڕەوە")
+    fun emailVerifyTitle(l: String)  = t(l, "Email Doğrulama", "Piştrastkirina E-nameyê", ckb = "پشتڕاستکردنەوەی ئیمەیڵ")
+    fun emailNotVerified(l: String)  = t(l, "Henüz doğrulanmamış. Lütfen email'inizdeki linke tıklayın.", "Hê nehatiye piştrastkirin. Ji kerema xwe li lînka di e-nameya xwe de bitikîne.", ckb = "هێشتا پشتڕاست نەکراوەتەوە. تکایە کلیک لە بەستەری ناو ئیمەیڵەکەت بکە.")
+    fun emailVerifiedBtn(l: String)  = t(l, "✅ Email'i Doğruladım", "✅ E-name Piştrast Kir", ckb = "✅ ئیمەیڵەکەم پشتڕاست کردەوە")
+    fun resend(l: String)            = t(l, "Tekrar Gönder", "Dîsa Bişîne", ckb = "دووبارە بینێرەوە")
+    fun goBack(l: String)            = t(l, "Geri Dön", "Vegere", ckb = "گەڕانەوە")
+    fun adNoticeTitle(l: String)     = t(l, "Bu bir reklamdır", "Ev reklamek e", ckb = "ئەمە ڕیکلامێکە")
+    fun adNoticeBody(l: String)      = t(l,
+        "Heftreng tamamen ücretsiz bir uygulamadır. Uygulamayı sürdürebilmek için Google AdMob aracılığıyla reklam gösteriyoruz.\n\nGördüğünüz içerik Google tarafından belirlenmektedir.",
+        "Heftreng bi tevahî belaş e. Ji bo domandina sepanê, em bi riya Google AdMob reklaman nîşan didin.\n\nNaveroka ku tu dibînî ji aliyê Google ve tê diyarkirin.",
+        ckb = "هەفتڕەنگ بە تەواوی بێبەرامبەرە. بۆ بەردەوامبوونی ئەپەکە، لە ڕێگەی Google AdMob ڕیکلام پیشان دەدەین.\n\nئەو ناوەڕۆکەی دەیبینیت لەلایەن Google دیاری دەکرێت.")
+}
+
+/** Bildirimsiz (language parametresi olmayan) composable'lar için geçerli uygulama dili. NavHost günceller. */
+object AppLanguage {
+    @Volatile var code: String = "tr"
 }

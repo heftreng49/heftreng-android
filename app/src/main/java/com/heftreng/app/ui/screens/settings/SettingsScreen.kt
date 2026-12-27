@@ -518,7 +518,7 @@ fun SettingsScreen(
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { if (!deleting) showDeleteDialog = false },
                         icon  = { Icon(Icons.Outlined.DeleteForever, null, tint = Color(0xFFEF4444), modifier = Modifier.size(32.dp)) },
-                        title = { Text("Hesabı Kalıcı Olarak Sil", fontWeight = FontWeight.Bold, color = Color(0xFFEF4444)) },
+                        title = { Text(com.heftreng.app.ui.i18n.Strings.deleteAccountTitle(com.heftreng.app.ui.i18n.AppLanguage.code), fontWeight = FontWeight.Bold, color = Color(0xFFEF4444)) },
                         text  = {
                             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
@@ -558,13 +558,13 @@ fun SettingsScreen(
                                 if (deleting) {
                                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Text("Hesabı Sil", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(com.heftreng.app.ui.i18n.Strings.deleteAccountBtn(com.heftreng.app.ui.i18n.AppLanguage.code), color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                             }
                         },
                         dismissButton = {
                             OutlinedButton(onClick = { showDeleteDialog = false }, enabled = !deleting) {
-                                Text("İptal")
+                                Text(com.heftreng.app.ui.i18n.Strings.cancel(com.heftreng.app.ui.i18n.AppLanguage.code))
                             }
                         },
                     )
@@ -581,8 +581,8 @@ fun SettingsScreen(
                         Icon(Icons.Outlined.DeleteForever, null, tint = Color(0xFFEF4444).copy(alpha = 0.7f), modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(14.dp))
                         androidx.compose.foundation.layout.Column {
-                            Text("Hesabı Kalıcı Olarak Sil", color = Color(0xFFEF4444).copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
-                            Text("Tüm verileriniz silinir, geri alınamaz", color = Muted, fontSize = 11.sp)
+                            Text(com.heftreng.app.ui.i18n.Strings.deleteAccountTitle(com.heftreng.app.ui.i18n.AppLanguage.code), color = Color(0xFFEF4444).copy(alpha = 0.7f), fontWeight = FontWeight.Medium)
+                            Text(com.heftreng.app.ui.i18n.Strings.deleteAccountSub(com.heftreng.app.ui.i18n.AppLanguage.code), color = Muted, fontSize = 11.sp)
                         }
                     }
                 }

@@ -1266,7 +1266,7 @@ fun FeedScreen(
             title   = { Text("Repost Hatası (debug)") },
             text    = { Text(repostError ?: "") },
             confirmButton = {
-                TextButton(onClick = { vm.clearRepostError() }) { Text("Tamam") }
+                TextButton(onClick = { vm.clearRepostError() }) { Text(com.heftreng.app.ui.i18n.Strings.ok(com.heftreng.app.ui.i18n.AppLanguage.code)) }
             },
         )
     }

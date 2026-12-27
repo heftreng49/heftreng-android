@@ -739,7 +739,7 @@ fun ProfileScreen(
             onDismissRequest = { msgPermDenied = false },
             title = { Text(Strings.profileMsgBlockedTitle(language), color = OnBackground, fontWeight = FontWeight.Bold) },
             text  = { Text(Strings.profileMsgBlockedDesc(language), color = Muted) },
-            confirmButton = { TextButton(onClick = { msgPermDenied = false }) { Text("Tamam", color = Primary) } },
+            confirmButton = { TextButton(onClick = { msgPermDenied = false }) { Text(com.heftreng.app.ui.i18n.Strings.ok(language), color = Primary) } },
             containerColor = HeftSurface,
         )
     }
