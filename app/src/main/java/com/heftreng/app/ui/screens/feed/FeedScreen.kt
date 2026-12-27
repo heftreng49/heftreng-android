@@ -1789,7 +1789,6 @@ fun PostCard(
     val isQuotePost = post.quoteText.isNotBlank()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var shareTarget      by remember { mutableStateOf<ShareTarget?>(null) }
-    var showQuoteCard    by remember { mutableStateOf(false) }
 
     // Düz akış satırı: kart/gölge/yuvarlak köşe yok, yalnızca ince alt çizgi.
     // (Threads / X gibi — içerik öne çıkar, kaydırma akıcı ve sade hissedilir.)
@@ -1930,14 +1929,6 @@ fun PostCard(
                             onClick     = { menuExpanded = false; onShare() },
                         )
                         HorizontalDivider(color = Divider, thickness = 0.5.dp)
-                    }
-                    // Alıntı kartı (Instagram hikâyesi / gönderisi için görsel)
-                    if (post.quoteText.isNotBlank()) {
-                        DropdownMenuItem(
-                            text        = { Text(if (ku) "Karta Gotinê Çêke" else "Alıntı Kartı Oluştur", color = OnBackground) },
-                            leadingIcon = { Icon(Icons.Default.FormatQuote, null, tint = Amber) },
-                            onClick     = { menuExpanded = false; showQuoteCard = true },
-                        )
                     }
                     // Dış paylaşım
                     DropdownMenuItem(
@@ -2416,13 +2407,6 @@ fun PostCard(
                     onDismissRequest = { shareMenuExpanded = false },
                     containerColor   = HeftSurface,
                 ) {
-                    if (post.quoteText.isNotBlank()) {
-                        DropdownMenuItem(
-                            text        = { Text(if (ku) "Karta Gotinê" else "Alıntı Kartı", color = OnBackground, fontSize = 13.sp) },
-                            leadingIcon = { Icon(Icons.Default.FormatQuote, null, tint = Amber, modifier = Modifier.size(18.dp)) },
-                            onClick     = { shareMenuExpanded = false; showQuoteCard = true },
-                        )
-                    }
                     DropdownMenuItem(
                         text        = { Text("WhatsApp", color = OnBackground, fontSize = 13.sp) },
                         leadingIcon = { Icon(Icons.Default.Share, null, tint = Color(0xFF25D366), modifier = Modifier.size(18.dp)) },
@@ -2458,16 +2442,6 @@ fun PostCard(
 
         // Beğeni ve yorum sayıları artık ikonların yanında (yukarıda) — ayrı metin satırı yok.
         Spacer(Modifier.height(2.dp))
-    }
-
-    if (showQuoteCard) {
-        com.heftreng.app.ui.component.QuoteCardDialog(
-            quote     = post.quoteText,
-            author    = post.authorName,
-            book      = post.bookName,
-            language  = language,
-            onDismiss = { showQuoteCard = false },
-        )
     }
 
     // Paylaşım önizleme dialogu — hedef seçilince açılır, Coil yüklenince paylaş butonuna basılır
