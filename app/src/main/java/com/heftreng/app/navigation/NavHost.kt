@@ -1083,6 +1083,9 @@ fun DrawerContent(
                 if (appConfig.notificationsEnabled) Triple(Icons.Outlined.NotificationsNone, notifLabel,                   Screen.Notifications.route) else null,
                 if (appConfig.messagesEnabled)      Triple(Icons.Outlined.ChatBubbleOutline, msgLabel,                     Screen.Messages.route)      else null,
                 Triple(Icons.Outlined.Settings,     Strings.navSettings(language),           Screen.Settings.route),
+                com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid?.let { myUid ->
+                    Triple(Icons.Outlined.LibraryBooks, Strings.readingList(language), Screen.ReadingList.go(myUid))
+                },
                 Triple(Icons.Outlined.Bookmarks,    Strings.savedPosts(language),             Screen.SavedPosts.route),
                 Triple(Icons.Outlined.Archive,      Strings.archivedPosts(language),          Screen.ArchivedPosts.route),
                 if (isAdmin || staffPerms.isStaff()) Triple(Icons.Default.Dashboard, if (language == "ku") "CMS" else "CMS", Screen.Cms.route) else null,
