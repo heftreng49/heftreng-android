@@ -94,6 +94,15 @@ fun ReadingListScreen(
         Box(Modifier.fillMaxSize().pullRefresh(pullRefreshState)) {
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
 
+            // Goodreads tarzı özet: raf sayıları + yıllık okuma hedefi
+            if (!loading) {
+                ReadingSummaryCard(
+                    entries = entries,
+                    isMine  = uid == "me" || uid == com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid,
+                    ku      = ku,
+                )
+            }
+
             // Durum sekmeleri — XML'deki 4 durum
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
@@ -438,5 +447,129 @@ fun ReadingListStatusSheet(
                 }
             }
         }
+    }
+}
+
+// ── Okuma özeti + yıllık hedef ─────────────────────────────────────────────────
+@Composable
+private fun ReadingSummaryCard(
+    entries : Map<String, List<ReadingListEntry>>,
+    isMine  : Boolean,
+    ku      : Boolean,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val year    = remember { java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) }
+    val prefs   = remember { context.getSharedPreferences("reading_goal", android.content.Context.MODE_PRIVATE) }
+    var goal    by remember { mutableStateOf(prefs.getInt("goal_$year", 0)) }
+    var showDialog by remember { mutableStateOf(false) }
+
+    val readThisYear = remember(entries) {
+        (entries[RlStatus.READ.key] ?: emptyList()).count { e ->
+            val d = e.updatedAt?.toDate() ?: return@count false
+            java.util.Calendar.getInstance().apply { time = d }.get(java.util.Calendar.YEAR) == year
+        }
+    }
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue   = if (goal > 0) (readThisYear.toFloat() / goal).coerceIn(0f, 1f) else 0f,
+        animationSpec = androidx.compose.animation.core.tween(700),
+        label         = "readingGoal",
+    )
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(HeftSurface)
+            .padding(16.dp)
+    ) {
+        // Raf sayıları
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            RlStatus.values().forEach { st ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${entries[st.key]?.size ?: 0}",
+                        color = Color(st.color), fontWeight = FontWeight.ExtraBold, fontSize = 20.sp,
+                    )
+                    Text(
+                        if (ku) st.labelKu else st.labelTr,
+                        color = Muted, fontSize = 10.sp, maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        if (goal > 0 || isMine) {
+            Spacer(Modifier.height(14.dp))
+            HorizontalDivider(color = Divider, thickness = 0.5.dp)
+            Spacer(Modifier.height(12.dp))
+            if (goal > 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        (if (ku) "Armanca $year" else "$year Okuma Hedefi"),
+                        color = OnBackground, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isMine) {
+                        TextButton(onClick = { showDialog = true }, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                            Text(if (ku) "Biguhêre" else "Düzenle", fontSize = 12.sp, color = Amber)
+                        }
+                    }
+                }
+                LinearProgressIndicator(
+                    progress   = { progress },
+                    modifier   = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                    color      = if (readThisYear >= goal) Color(0xFF059669) else Amber,
+                    trackColor = SurfaceVar,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    if (readThisYear >= goal)
+                        (if (ku) "🎉 Armanc temam bû! $readThisYear / $goal pirtûk" else "🎉 Hedef tamamlandı! $readThisYear / $goal kitap")
+                    else
+                        (if (ku) "$readThisYear / $goal pirtûk • ${goal - readThisYear} mane"
+                         else "$readThisYear / $goal kitap • ${goal - readThisYear} kaldı"),
+                    color = Muted, fontSize = 12.sp,
+                )
+            } else {
+                TextButton(onClick = { showDialog = true }) {
+                    Text(
+                        if (ku) "🎯 Armanca xwendinê ya $year destnîşan bike" else "🎯 $year okuma hedefi belirle",
+                        color = Amber, fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+
+    if (showDialog) {
+        var text by remember { mutableStateOf(if (goal > 0) goal.toString() else "") }
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            containerColor   = HeftSurface,
+            title = { Text(if (ku) "Armanca $year" else "$year Okuma Hedefi", color = OnBackground) },
+            text  = {
+                OutlinedTextField(
+                    value         = text,
+                    onValueChange = { v -> text = v.filter { it.isDigit() }.take(3) },
+                    singleLine    = true,
+                    label         = { Text(if (ku) "Hejmara pirtûkan" else "Kaç kitap?") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                    ),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val g = text.toIntOrNull() ?: 0
+                    prefs.edit().putInt("goal_$year", g).apply()
+                    goal = g
+                    showDialog = false
+                }) { Text(if (ku) "Tomar bike" else "Kaydet", color = Amber) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDialog = false }) { Text(if (ku) "Betal" else "İptal", color = Muted) }
+            },
+        )
     }
 }
