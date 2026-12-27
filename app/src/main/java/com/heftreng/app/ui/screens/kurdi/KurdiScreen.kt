@@ -1339,7 +1339,7 @@ private fun LeaderboardTab(
                 .background(
                     Brush.linearGradient(listOf(Color(0xFF1A1333), Color(0xFF0F1E2E)))
                 )
-                .padding(horizontal = 20.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
             Column {
                 Row(
@@ -1359,31 +1359,6 @@ private fun LeaderboardTab(
                             color    = Muted,
                             fontSize = 12.sp,
                         )
-                    }
-                }
-                // Top 3 podium (sadece yeterli veri varsa)
-                if (entries.size >= 3) {
-                    Spacer(Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        // 2. sıra
-                        entries.getOrNull(1)?.let { e ->
-                            PodiumBlock(entry = e, medalColor = silver, heightDp = 70, ku = ku,
-                                onClick = { navController?.navigate("profile/${e.uid}") })
-                        }
-                        // 1. sıra (ortada + daha yüksek)
-                        entries.getOrNull(0)?.let { e ->
-                            PodiumBlock(entry = e, medalColor = gold, heightDp = 90, ku = ku,
-                                onClick = { navController?.navigate("profile/${e.uid}") })
-                        }
-                        // 3. sıra
-                        entries.getOrNull(2)?.let { e ->
-                            PodiumBlock(entry = e, medalColor = bronze, heightDp = 58, ku = ku,
-                                onClick = { navController?.navigate("profile/${e.uid}") })
-                        }
                     }
                 }
             }
@@ -1417,13 +1392,18 @@ private fun LeaderboardTab(
                         3 -> bronze
                         else -> Muted
                     }
-                    val rowBg = if (entry.isMe) Primary.copy(alpha = 0.08f) else Color.Transparent
+                    val top3  = entry.rank in 1..3
+                    val rowBg = when {
+                        top3       -> rankColor.copy(alpha = 0.10f)
+                        entry.isMe -> Primary.copy(alpha = 0.08f)
+                        else       -> Color.Transparent
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(rowBg)
                             .clickable { navController?.navigate("profile/${entry.uid}") }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = if (top3) 16.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
@@ -1448,7 +1428,9 @@ private fun LeaderboardTab(
                         // Avatar
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(if (top3) 50.dp else 42.dp)
+                                .then(if (top3) Modifier.border(2.5.dp, rankColor, CircleShape) else Modifier)
+                                .padding(if (top3) 3.dp else 0.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.linearGradient(listOf(Primary, PrimaryLight))
@@ -1483,8 +1465,8 @@ private fun LeaderboardTab(
                                 Text(
                                     entry.displayName.ifBlank { if (ku) "Bikarhêner" else "Kullanıcı" },
                                     color      = OnBackground,
-                                    fontWeight = if (entry.isMe) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize   = 14.sp,
+                                    fontWeight = if (entry.isMe || top3) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize   = if (top3) 16.sp else 14.sp,
                                     maxLines   = 1,
                                     overflow   = TextOverflow.Ellipsis,
                                     modifier   = Modifier.weight(1f, fill = false),
@@ -1506,8 +1488,8 @@ private fun LeaderboardTab(
                             }
                             Text(
                                 "${entry.kfXp} XP",
-                                color      = Primary,
-                                fontSize   = 12.sp,
+                                color      = if (top3) rankColor else Primary,
+                                fontSize   = if (top3) 13.sp else 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
