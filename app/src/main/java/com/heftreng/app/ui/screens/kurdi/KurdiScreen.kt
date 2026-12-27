@@ -3752,11 +3752,12 @@ private fun GrammarRuleCard(
     onShareResult: (String) -> Unit = {},
 ) {
     var showDetail  by remember { mutableStateOf(false) }
+    var expanded    by remember { mutableStateOf(false) }
     var showConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(autoOpen) {
         if (autoOpen) {
-            showDetail = true
+            expanded = true
             onAutoOpenConsumed()
         }
     }
@@ -3766,78 +3767,132 @@ private fun GrammarRuleCard(
     val displayContent = if (language == "ku") rule.content else rule.contentTr.ifBlank { rule.content }
     val hasKuSubtitle  = language != "ku" && rule.title.isNotBlank() && rule.title != rule.titleTr
 
+    val clipMgr = LocalClipboardManager.current
+    val chevronRot by androidx.compose.animation.core.animateFloatAsState(
+        targetValue   = if (expanded) 90f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(260),
+        label         = "grammarChevron",
+    )
+    val borderColor by androidx.compose.animation.animateColorAsState(
+        targetValue   = if (expanded) accentColor.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = androidx.compose.animation.core.tween(260),
+        label         = "grammarBorder",
+    )
+    val badgeBg by androidx.compose.animation.animateColorAsState(
+        targetValue   = if (expanded) accentColor else accentColor.copy(alpha = 0.14f),
+        animationSpec = androidx.compose.animation.core.tween(260),
+        label         = "grammarBadge",
+    )
+
+    // Akordeon kart: dokununca yerinde kayarak açılır / kapanır
     Surface(
-        shape    = RoundedCornerShape(16.dp),
+        shape    = RoundedCornerShape(20.dp),
         color    = HeftSurface,
-        modifier = Modifier.fillMaxWidth(),
+        border   = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(
+                animationSpec = androidx.compose.animation.core.spring(
+                    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+                    stiffness    = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+                ),
+            ),
         shadowElevation = 0.dp,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showDetail = true }
-                .padding(start = 0.dp, end = 12.dp, top = 0.dp, bottom = 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Sol renkli şerit + numara
-            Box(
+        Column {
+            Row(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(64.dp)
-                    .background(
-                        color = accentColor,
-                        shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .padding(start = 12.dp)
-                    .size(32.dp)
-                    .background(accentColor.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(start = 14.dp, end = 8.dp, top = 14.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "${index + 1}",
-                    color      = accentColor,
-                    fontSize   = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f).padding(vertical = 14.dp)) {
-                Text(
-                    displayTitle,
-                    fontWeight = FontWeight.Bold,
-                    color      = OnBackground,
-                    fontSize   = 14.sp,
-                    lineHeight = 18.sp,
-                )
-                if (hasKuSubtitle) {
+                Box(
+                    modifier = Modifier.size(36.dp).background(badgeBg, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        rule.title,
-                        color    = accentColor,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(top = 2.dp),
+                        "${index + 1}",
+                        color      = if (expanded) Color.White else accentColor,
+                        fontSize   = 14.sp,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
-            }
-            // Admin butonları
-            if (isAdmin) {
-                if (onEdit != null) {
-                    IconButton(onClick = { onEdit(rule) }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Edit, null, tint = Primary.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        displayTitle,
+                        fontWeight = FontWeight.Bold,
+                        color      = OnBackground,
+                        fontSize   = 15.sp,
+                        lineHeight = 19.sp,
+                    )
+                    if (hasKuSubtitle) {
+                        Text(
+                            rule.title,
+                            color    = accentColor,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
                     }
                 }
-                IconButton(onClick = { showConfirm = true }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, null, tint = Muted, modifier = Modifier.size(16.dp))
+                if (isAdmin) {
+                    if (onEdit != null) {
+                        IconButton(onClick = { onEdit(rule) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Edit, null, tint = Primary.copy(alpha = 0.7f), modifier = Modifier.size(15.dp))
+                        }
+                    }
+                    IconButton(onClick = { showConfirm = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Delete, null, tint = Muted, modifier = Modifier.size(16.dp))
+                    }
+                }
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint     = accentColor,
+                    modifier = Modifier.size(24.dp).graphicsLayer { rotationZ = chevronRot },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter   = expandVertically(androidx.compose.animation.core.tween(300)) + fadeIn(androidx.compose.animation.core.tween(300)),
+                exit    = shrinkVertically(androidx.compose.animation.core.tween(240)) + fadeOut(androidx.compose.animation.core.tween(160)),
+            ) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                    HorizontalDivider(color = accentColor.copy(alpha = 0.25f), thickness = 1.dp)
+                    Spacer(Modifier.height(14.dp))
+                    GrammarRichContent(html = displayContent, accentColor = accentColor)
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = {
+                            clipMgr.setText(AnnotatedString("https://heftreng.onrender.com/kurdi/grammar/${rule.id}"))
+                            onShareResult(Strings.linkCopied(language))
+                        }) {
+                            Icon(Icons.Default.ContentCopy, Strings.copyGrammarLink(language), tint = accentColor, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = {
+                            feedVm.repostGrammarRule(
+                                ruleId      = rule.id,
+                                ruleTitle   = displayTitle,
+                                rulePreview = displayContent,
+                                onResult    = { ok ->
+                                    onShareResult(if (ok) Strings.shareGrammarSuccess(language) else Strings.shareFailed(language))
+                                },
+                            )
+                        }) {
+                            Icon(Icons.Default.Share, Strings.shareGrammarRule(language), tint = accentColor, modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(onClick = { showDetail = true }) {
+                            Icon(Icons.Default.OpenInFull, null, tint = accentColor, modifier = Modifier.size(18.dp))
+                        }
+                    }
                 }
             }
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint     = accentColor.copy(alpha = 0.6f),
-                modifier = Modifier.size(20.dp),
-            )
         }
     }
 
