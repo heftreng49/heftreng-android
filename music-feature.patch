@@ -1,0 +1,1261 @@
+diff --git a/app/src/main/java/com/heftreng/app/data/model/Models.kt b/app/src/main/java/com/heftreng/app/data/model/Models.kt
+index 5180d14..dba50f7 100644
+--- a/app/src/main/java/com/heftreng/app/data/model/Models.kt
++++ b/app/src/main/java/com/heftreng/app/data/model/Models.kt
+@@ -52,6 +52,15 @@ data class Post(
+     val linkDesc      : String     = "",  // OG description
+     val linkImage     : String     = "",  // OG image
+     val linkType      : String     = "",  // "youtube" | "instagram" | "link"
++    // ── Müzik (30 sn önizleme) — bkz. util/MusicRepository.kt ──────────
++    // trackId + provider asıl kimliktir; previewUrl süreli olabilir (Deezer),
++    // oynatma hata verirse MusicPlayerManager yenisini sağlayıcıdan alır.
++    val musicProvider   : String   = "",  // "itunes" | "deezer"
++    val musicTrackId    : String   = "",
++    val musicTitle      : String   = "",
++    val musicArtist     : String   = "",
++    val musicCover      : String   = "",
++    val musicPreviewUrl : String   = "",
+     val badges        : List<String> = emptyList(),
+     val repostTitle   : String     = "",
+     val repostUrl     : String     = "",
+diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
+new file mode 100644
+index 0000000..9072da4
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
+@@ -0,0 +1,518 @@
++package com.heftreng.app.ui.component
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.border
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.layout.navigationBarsPadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.text.KeyboardActions
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.MusicNote
++import androidx.compose.material.icons.filled.Pause
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material.icons.filled.Search
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.HorizontalDivider
++import androidx.compose.material3.Icon
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.LinearProgressIndicator
++import androidx.compose.material3.ModalBottomSheet
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.OutlinedTextFieldDefaults
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.material3.rememberModalBottomSheetState
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.focus.FocusRequester
++import androidx.compose.ui.focus.focusRequester
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalFocusManager
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.input.ImeAction
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import coil.compose.AsyncImage
++import com.heftreng.app.ui.theme.Divider
++import com.heftreng.app.ui.theme.Error
++import com.heftreng.app.ui.theme.HeftSurface
++import com.heftreng.app.ui.theme.Muted
++import com.heftreng.app.ui.theme.OnBackground
++import com.heftreng.app.ui.theme.Primary
++import com.heftreng.app.ui.theme.SurfaceVar
++import com.heftreng.app.util.MusicPlayerManager
++import com.heftreng.app.util.MusicRepository
++import com.heftreng.app.util.MusicTrack
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.delay
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.map
++
++// ─────────────────────────────────────────────────────────────────────────────
++//  Gönderideki / yazma ekranındaki müzik rozeti
++//  Kapak + şarkı adı + sanatçı + oynat/duraklat + ilerleme çubuğu.
++//  onRemove verilirse (yazma ekranı) sağda "kaldır" düğmesi çıkar.
++// ─────────────────────────────────────────────────────────────────────────────
++
++@Composable
++fun PostMusicBadge(
++    track       : MusicTrack,
++    instanceKey : String,
++    language    : String = "tr",
++    modifier    : Modifier = Modifier,
++    onRemove    : (() -> Unit)? = null,
++) {
++    val context = LocalContext.current
++    val ku = language == "ku"
++
++    // Sadece bu örneğin durumu: başka kart çalarken bu rozet yeniden çizilmez.
++    val play by remember(instanceKey) {
++        MusicPlayerManager.state
++            .map { if (it.key == instanceKey) it else MusicPlayerManager.PlayState() }
++            .distinctUntilChanged()
++    }.collectAsState(initial = MusicPlayerManager.PlayState())
++
++    val isPlaying = play.isPlaying
++    val loading   = play.loading
++    val failed    = play.failed
++    val progress  = play.progress
++
++    // Kart ekrandan çıkınca (liste kaydırma / ekran kapanma) bu karttaki müzik susar.
++    DisposableEffect(instanceKey) {
++        onDispose { MusicPlayerManager.stopIfKey(instanceKey) }
++    }
++
++    Row(
++        modifier = modifier
++            .fillMaxWidth()
++            .clip(RoundedCornerShape(14.dp))
++            .background(SurfaceVar)
++            .border(0.7.dp, Divider, RoundedCornerShape(14.dp))
++            .clickable { MusicPlayerManager.toggle(context, track, instanceKey) }
++            .padding(horizontal = 10.dp, vertical = 9.dp),
++        verticalAlignment     = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(12.dp),
++    ) {
++        // Kapak + oynat/duraklat
++        Box(modifier = Modifier.size(50.dp), contentAlignment = Alignment.Center) {
++            if (track.coverUrl.isNotBlank()) {
++                AsyncImage(
++                    model              = track.coverUrl,
++                    contentDescription = null,
++                    modifier           = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
++                    contentScale       = ContentScale.Crop,
++                )
++            } else {
++                Box(
++                    modifier = Modifier
++                        .fillMaxSize()
++                        .clip(RoundedCornerShape(10.dp))
++                        .background(Primary.copy(alpha = 0.15f)),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(24.dp))
++                }
++            }
++            Box(
++                modifier = Modifier
++                    .size(30.dp)
++                    .clip(CircleShape)
++                    .background(Color.Black.copy(alpha = 0.55f)),
++                contentAlignment = Alignment.Center,
++            ) {
++                if (loading) {
++                    CircularProgressIndicator(
++                        modifier    = Modifier.size(16.dp),
++                        color       = Color.White,
++                        strokeWidth = 2.dp,
++                    )
++                } else {
++                    Icon(
++                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
++                        contentDescription = if (isPlaying) {
++                            if (ku) "Rawestîne" else "Duraklat"
++                        } else {
++                            if (ku) "Lêde" else "Oynat"
++                        },
++                        tint     = Color.White,
++                        modifier = Modifier.size(18.dp),
++                    )
++                }
++            }
++        }
++
++        // Şarkı bilgisi
++        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
++            Text(
++                track.title,
++                color      = OnBackground,
++                fontSize   = 14.sp,
++                fontWeight = FontWeight.SemiBold,
++                maxLines   = 1,
++                overflow   = TextOverflow.Ellipsis,
++            )
++            if (track.artist.isNotBlank()) {
++                Text(
++                    track.artist,
++                    color    = Muted,
++                    fontSize = 12.sp,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++            if (failed) {
++                Text(
++                    if (ku) "Pêşdîtin nayê lêdan" else "Önizleme oynatılamıyor",
++                    color    = Error,
++                    fontSize = 11.sp,
++                )
++            } else {
++                Row(
++                    verticalAlignment     = Alignment.CenterVertically,
++                    horizontalArrangement = Arrangement.spacedBy(6.dp),
++                ) {
++                    LinearProgressIndicator(
++                        progress   = { progress },
++                        modifier   = Modifier
++                            .weight(1f)
++                            .height(3.dp)
++                            .clip(RoundedCornerShape(2.dp)),
++                        color      = Primary,
++                        trackColor = Divider,
++                    )
++                    Text(
++                        if (ku) "30 çirke" else "30 sn",
++                        color    = Muted,
++                        fontSize = 10.sp,
++                    )
++                }
++            }
++        }
++
++        if (onRemove != null) {
++            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
++                Icon(
++                    Icons.Default.Close,
++                    contentDescription = if (ku) "Rake" else "Kaldır",
++                    tint     = Muted,
++                    modifier = Modifier.size(18.dp),
++                )
++            }
++        } else {
++            Icon(
++                Icons.Default.MusicNote, null,
++                tint     = Primary.copy(alpha = 0.7f),
++                modifier = Modifier.size(18.dp),
++            )
++        }
++    }
++}
++
++// ─────────────────────────────────────────────────────────────────────────────
++//  Müzik seçici — arama kutusu + sonuç listesi + her satırda önizleme dinleme
++// ─────────────────────────────────────────────────────────────────────────────
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++fun MusicPickerSheet(
++    language  : String = "tr",
++    onDismiss : () -> Unit,
++    onSelect  : (MusicTrack) -> Unit,
++) {
++    val ku = language == "ku"
++    val focusRequester = remember { FocusRequester() }
++    val focusManager   = LocalFocusManager.current
++
++    var query    by remember { mutableStateOf("") }
++    var results  by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
++    var loading  by remember { mutableStateOf(false) }
++    var searched by remember { mutableStateOf(false) }
++    var hasError by remember { mutableStateOf(false) }
++
++    // Yazdıkça ara (450 ms debounce; LaunchedEffect yeni yazıda öncekini iptal eder)
++    LaunchedEffect(query) {
++        val q = query.trim()
++        if (q.length < 2) {
++            results = emptyList(); loading = false; searched = false; hasError = false
++            return@LaunchedEffect
++        }
++        loading = true
++        delay(450)
++        try {
++            results  = MusicRepository.search(q)
++            hasError = false
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            results  = emptyList()
++            hasError = true
++        }
++        searched = true
++        loading  = false
++    }
++
++    LaunchedEffect(Unit) {
++        delay(350)
++        try { focusRequester.requestFocus() } catch (_: Exception) {}
++    }
++
++    // Sheet kapanınca seçici içindeki önizleme susar
++    DisposableEffect(Unit) {
++        onDispose { MusicPlayerManager.stopIfKeyStartsWith("pick:") }
++    }
++
++    ModalBottomSheet(
++        onDismissRequest = onDismiss,
++        sheetState       = rememberModalBottomSheetState(skipPartiallyExpanded = true),
++        containerColor   = HeftSurface,
++        dragHandle       = {
++            Box(
++                Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
++                contentAlignment = Alignment.Center,
++            ) {
++                Box(Modifier.size(36.dp, 4.dp).clip(RoundedCornerShape(2.dp)).background(Divider))
++            }
++        },
++    ) {
++        Column(
++            modifier = Modifier
++                .fillMaxWidth()
++                .fillMaxHeight(0.92f)
++                .imePadding()
++                .navigationBarsPadding()
++                .padding(horizontal = 16.dp),
++        ) {
++            Row(
++                modifier              = Modifier.fillMaxWidth().padding(bottom = 10.dp),
++                verticalAlignment     = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(8.dp),
++            ) {
++                Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(22.dp))
++                Text(
++                    if (ku) "Muzîk lê zêde bike" else "Müzik ekle",
++                    color      = OnBackground,
++                    fontSize   = 17.sp,
++                    fontWeight = FontWeight.Bold,
++                )
++            }
++
++            OutlinedTextField(
++                value         = query,
++                onValueChange = { query = it.take(80) },
++                placeholder   = {
++                    Text(
++                        if (ku) "Stran an hunermend bigere" else "Şarkı veya sanatçı ara",
++                        color = Muted,
++                    )
++                },
++                leadingIcon   = { Icon(Icons.Default.Search, null, tint = Muted) },
++                trailingIcon  = if (query.isNotEmpty()) {
++                    {
++                        IconButton(onClick = { query = "" }) {
++                            Icon(Icons.Default.Close, null, tint = Muted, modifier = Modifier.size(18.dp))
++                        }
++                    }
++                } else null,
++                singleLine      = true,
++                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
++                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
++                shape           = RoundedCornerShape(14.dp),
++                colors          = OutlinedTextFieldDefaults.colors(
++                    focusedBorderColor      = Primary,
++                    unfocusedBorderColor    = Divider,
++                    focusedTextColor        = OnBackground,
++                    unfocusedTextColor      = OnBackground,
++                    cursorColor             = Primary,
++                ),
++                modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
++            )
++
++            Spacer(Modifier.height(8.dp))
++
++            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
++                when {
++                    loading && results.isEmpty() -> {
++                        CircularProgressIndicator(
++                            modifier    = Modifier.align(Alignment.Center).size(28.dp),
++                            color       = Primary,
++                            strokeWidth = 2.5.dp,
++                        )
++                    }
++                    hasError -> CenterHint(
++                        if (ku) "Girêdan têk çû. Dîsa biceribîne." else "Bağlantı hatası. Tekrar dene.",
++                        isError = true,
++                    )
++                    searched && results.isEmpty() -> CenterHint(
++                        if (ku) "Encam nehat dîtin" else "Sonuç bulunamadı",
++                    )
++                    results.isEmpty() -> CenterHint(
++                        if (ku) "Navê stranê an hunermend binivîse" else "Şarkı veya sanatçı adı yaz",
++                    )
++                    else -> {
++                        LazyColumn(
++                            modifier       = Modifier.fillMaxSize(),
++                            contentPadding = PaddingValues(bottom = 8.dp),
++                        ) {
++                            items(results, key = { it.key }) { track ->
++                                MusicTrackRow(
++                                    track = track,
++                                    ku    = ku,
++                                    onPick = { onSelect(track) },
++                                )
++                                HorizontalDivider(color = Divider, thickness = 0.5.dp)
++                            }
++                        }
++                    }
++                }
++            }
++
++            Text(
++                if (ku) "Pêşdîtin ji aliyê Apple Music û Deezer ve tên"
++                else    "Önizlemeler Apple Music ve Deezer tarafından sağlanır",
++                color     = Muted,
++                fontSize  = 10.sp,
++                textAlign = TextAlign.Center,
++                modifier  = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
++            )
++        }
++    }
++}
++
++@Composable
++private fun CenterHint(text: String, isError: Boolean = false) {
++    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
++        Text(
++            text,
++            color     = if (isError) Error else Muted,
++            fontSize  = 13.sp,
++            textAlign = TextAlign.Center,
++            modifier  = Modifier.padding(horizontal = 24.dp),
++        )
++    }
++}
++
++@Composable
++private fun MusicTrackRow(
++    track  : MusicTrack,
++    ku     : Boolean,
++    onPick : () -> Unit,
++) {
++    val context = LocalContext.current
++    val instanceKey = "pick:${track.key}"
++    val play by remember(instanceKey) {
++        MusicPlayerManager.state
++            .map { if (it.key == instanceKey) it else MusicPlayerManager.PlayState() }
++            .distinctUntilChanged()
++    }.collectAsState(initial = MusicPlayerManager.PlayState())
++
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clickable { onPick() }
++            .padding(vertical = 8.dp),
++        verticalAlignment     = Alignment.CenterVertically,
++        horizontalArrangement = Arrangement.spacedBy(12.dp),
++    ) {
++        if (track.coverUrl.isNotBlank()) {
++            AsyncImage(
++                model              = track.coverUrl,
++                contentDescription = null,
++                modifier           = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)),
++                contentScale       = ContentScale.Crop,
++            )
++        } else {
++            Box(
++                modifier = Modifier
++                    .size(46.dp)
++                    .clip(RoundedCornerShape(8.dp))
++                    .background(Primary.copy(alpha = 0.15f)),
++                contentAlignment = Alignment.Center,
++            ) {
++                Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(22.dp))
++            }
++        }
++
++        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
++            Text(
++                track.title,
++                color      = OnBackground,
++                fontSize   = 14.sp,
++                fontWeight = FontWeight.SemiBold,
++                maxLines   = 1,
++                overflow   = TextOverflow.Ellipsis,
++            )
++            Text(
++                track.artist,
++                color    = Muted,
++                fontSize = 12.sp,
++                maxLines = 1,
++                overflow = TextOverflow.Ellipsis,
++            )
++        }
++
++        // Önizleme dinle
++        IconButton(
++            onClick  = { MusicPlayerManager.toggle(context, track, instanceKey) },
++            modifier = Modifier.size(40.dp),
++        ) {
++            if (play.loading) {
++                CircularProgressIndicator(
++                    modifier    = Modifier.size(18.dp),
++                    color       = Primary,
++                    strokeWidth = 2.dp,
++                )
++            } else {
++                Icon(
++                    if (play.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
++                    contentDescription = if (ku) "Pêşdîtin" else "Önizle",
++                    tint     = if (play.failed) Error else Primary,
++                    modifier = Modifier.size(24.dp),
++                )
++            }
++        }
++
++        TextButton(
++            onClick        = onPick,
++            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
++        ) {
++            Text(
++                if (ku) "Hilbijêre" else "Seç",
++                color      = Primary,
++                fontWeight = FontWeight.Bold,
++                fontSize   = 13.sp,
++            )
++        }
++    }
++}
+diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
+index cc9a402..e198ab7 100644
+--- a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
++++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
+@@ -32,6 +32,10 @@ import androidx.compose.runtime.*
+ import java.net.URLEncoder
+ import com.heftreng.app.util.LinkPreviewUtil
+ import com.heftreng.app.ui.component.LinkPreviewCard
++import com.heftreng.app.ui.component.MusicPickerSheet
++import com.heftreng.app.ui.component.PostMusicBadge
++import com.heftreng.app.util.MusicTrack
++import com.heftreng.app.util.musicTrack
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.focus.onFocusEvent
+@@ -295,6 +299,9 @@ fun FeedScreen(
+     var inlineImageUri    by remember { mutableStateOf<Uri?>(null) }
+     var inlineLinkPreview by remember { mutableStateOf<com.heftreng.app.util.LinkPreview?>(null) }
+     var inlineLinkLoading by remember { mutableStateOf(false) }
++    // Müzik: seçilen 30 sn'lik şarkı önizlemesi + seçici sheet
++    var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
++    var showMusicPicker   by remember { mutableStateOf(false) }
+     // Inline metin değişince link tespit et
+     // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
+     LaunchedEffect(inlineText.length) {
+@@ -496,6 +503,7 @@ fun FeedScreen(
+                                                     bookName   = inlineQuote?.bookName ?: "",
+                                                     coverImg   = inlineQuote?.coverImg ?: "",
+                                                     context    = context,
++                                                    music      = inlineMusic,
+                                                 )
+                                             } else {
+                                                 vm.createPost(
+@@ -512,6 +520,7 @@ fun FeedScreen(
+                                                     linkDesc   = inlineLinkPreview?.desc ?: "",
+                                                     linkImage  = inlineLinkPreview?.image ?: "",
+                                                     linkType   = inlineLinkPreview?.type ?: "",
++                                                    music      = inlineMusic,
+                                                 )
+                                             }
+                                             inlineText          = ""
+@@ -521,6 +530,7 @@ fun FeedScreen(
+                                             inlineImageUri      = null
+                                             inlineMentionedUids = emptyList()
+                                             inlineLinkPreview   = null
++                                            inlineMusic         = null
+                                             vm.clearMentionSuggestions()
+                                             com.heftreng.app.util.DraftManager.clear(context)
+                                             showComposeDialog = false
+@@ -633,6 +643,17 @@ fun FeedScreen(
+                                 )
+                             }
+                         }
++                        // ── Seçilen müzik (30 sn önizleme) ───────────────
++                        if (inlineMusic != null) {
++                            item {
++                                PostMusicBadge(
++                                    track       = inlineMusic!!,
++                                    instanceKey = "compose",
++                                    language    = language,
++                                    onRemove    = { inlineMusic = null },
++                                )
++                            }
++                        }
+                         // ── Görsel önizleme ─────────────────────────────
+                         if (inlineImageUri != null) {
+                             item {
+@@ -721,6 +742,15 @@ fun FeedScreen(
+                                     }
+                                 }
+ 
++                                // Müzik ekle (30 sn önizleme)
++                                IconButton(onClick = { showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
++                                    Icon(
++                                        Icons.Default.MusicNote, null,
++                                        tint     = if (inlineMusic != null) Primary else Muted,
++                                        modifier = Modifier.size(20.dp),
++                                    )
++                                }
++
+                                 Spacer(Modifier.weight(1f))
+                                 Text(
+                                     "${inlineText.length}/1000",
+@@ -736,6 +766,14 @@ fun FeedScreen(
+     }
+ 
+     
++    if (showMusicPicker) {
++        MusicPickerSheet(
++            language  = language,
++            onDismiss = { showMusicPicker = false },
++            onSelect  = { track -> inlineMusic = track; showMusicPicker = false },
++        )
++    }
++
+     if (showInlineQuote) {
+         QuoteDialog(
+             initialText   = inlineQuote?.text ?: "",
+@@ -2288,6 +2326,17 @@ fun PostCard(
+                     modifier  = Modifier.padding(bottom = 8.dp),
+                 )
+             }
++
++            // Müzik rozeti — 30 sn önizleme; görsel/link olsa da gösterilir
++            val postMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl) { post.musicTrack() }
++            if (postMusic != null) {
++                PostMusicBadge(
++                    track       = postMusic,
++                    instanceKey = "post:${post.id}",
++                    language    = language,
++                    modifier    = Modifier.padding(bottom = 8.dp),
++                )
++            }
+         }
+ 
+         // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────
+diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
+index e993bbf..4f30ba7 100644
+--- a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
++++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
+@@ -134,6 +134,12 @@ fun SavedPostsScreen(
+                         title         = d["title"]       as? String ?: "",
+                         category      = d["category"]    as? String ?: "",
+                         imageURL      = d["imageURL"]    as? String ?: d["imgUrl"]  as? String ?: "",
++                        musicProvider   = d["musicProvider"] as? String ?: "",
++                        musicTrackId    = d["musicTrackId"] as? String ?: "",
++                        musicTitle      = d["musicTitle"] as? String ?: "",
++                        musicArtist     = d["musicArtist"] as? String ?: "",
++                        musicCover      = d["musicCover"] as? String ?: "",
++                        musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
+                         likesCount    = (d["likes"]      as? Long)?.toInt() ?: 0,
+                         commentsCount = (d["cmtCount"]   as? Long)?.toInt() ?: 0,
+                         repostsCount  = (d["reposts"]    as? Long)?.toInt() ?: 0,
+diff --git a/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt b/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt
+new file mode 100644
+index 0000000..ae92b09
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt
+@@ -0,0 +1,231 @@
++package com.heftreng.app.util
++
++import android.content.Context
++import android.os.Handler
++import android.os.Looper
++import android.util.Log
++import androidx.lifecycle.DefaultLifecycleObserver
++import androidx.lifecycle.LifecycleOwner
++import androidx.lifecycle.ProcessLifecycleOwner
++import androidx.media3.common.AudioAttributes
++import androidx.media3.common.C
++import androidx.media3.common.MediaItem
++import androidx.media3.common.PlaybackException
++import androidx.media3.common.Player
++import androidx.media3.exoplayer.ExoPlayer
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.launch
++
++/**
++ * Uygulama genelinde tek bir ExoPlayer ile 30 sn'lik müzik önizlemesi çalar.
++ *
++ *  - Aynı anda yalnızca bir parça çalar (Instagram gibi): yenisine basınca eskisi durur.
++ *  - "Kimlik" (key) parça değil, çalma örneğidir: aynı şarkı iki gönderide olsa
++ *    sadece dokunulan kart "çalıyor" görünür. Gönderi için "post:<id>", seçici için
++ *    "pick:<trackKey>", yazma ekranı için "compose" kullanılır.
++ *  - Uygulama arka plana geçince duraklar; ses odağı ExoPlayer tarafından yönetilir.
++ *  - Link hata verirse (Deezer linkleri süreli) sağlayıcıdan yenisi alınıp bir kez
++ *    yeniden denenir.
++ *
++ * Tüm çağrılar ana thread'den yapılmalıdır (Compose callback'leri zaten öyledir).
++ */
++object MusicPlayerManager {
++
++    private const val TAG = "MusicPlayer"
++
++    data class PlayState(
++        val key       : String  = "",     // şu an hedeflenen çalma örneği
++        val isPlaying : Boolean = false,
++        val loading   : Boolean = false,
++        val progress  : Float   = 0f,     // 0..1
++        val failed    : Boolean = false,
++    )
++
++    private val _state = MutableStateFlow(PlayState())
++    val state: StateFlow<PlayState> = _state.asStateFlow()
++
++    private var player: ExoPlayer? = null
++    private var currentKey = ""
++    private var currentTrack: MusicTrack? = null
++    private var refreshedOnce = false
++    private var lifecycleHooked = false
++    private var refreshJob: Job? = null
++
++    private val handler = Handler(Looper.getMainLooper())
++    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
++
++    private val progressTick = object : Runnable {
++        override fun run() {
++            val p = player ?: return
++            val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 30_000L
++            val prog = (p.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
++            if (kotlin.math.abs(prog - _state.value.progress) > 0.002f) {
++                _state.value = _state.value.copy(progress = prog)
++            }
++            if (p.isPlaying) handler.postDelayed(this, 100)
++        }
++    }
++
++    private val listener = object : Player.Listener {
++        override fun onIsPlayingChanged(isPlaying: Boolean) {
++            _state.value = _state.value.copy(
++                isPlaying = isPlaying,
++                loading   = if (isPlaying) false else _state.value.loading,
++            )
++            handler.removeCallbacks(progressTick)
++            if (isPlaying) handler.post(progressTick)
++        }
++
++        override fun onPlaybackStateChanged(playbackState: Int) {
++            when (playbackState) {
++                Player.STATE_BUFFERING -> {
++                    if (player?.playWhenReady == true) {
++                        _state.value = _state.value.copy(loading = true)
++                    }
++                }
++                Player.STATE_READY -> _state.value = _state.value.copy(loading = false)
++                Player.STATE_ENDED -> {
++                    // 30 sn bitti: başa sar, duraklat — karta tekrar dokununca baştan çalar.
++                    player?.run { pause(); seekTo(0) }
++                    _state.value = _state.value.copy(isPlaying = false, loading = false, progress = 0f)
++                }
++            }
++        }
++
++        override fun onPlayerError(error: PlaybackException) {
++            Log.w(TAG, "playback error: ${error.errorCodeName}")
++            handleError()
++        }
++    }
++
++    // ── Genel API ─────────────────────────────────────────────────────────────
++
++    /** Aynı örneğe dokununca oynat/duraklat, farklı örneğe dokununca onu başlatır. */
++    fun toggle(context: Context, track: MusicTrack, key: String = track.key) {
++        val p = ensurePlayer(context)
++
++        if (currentKey == key && !_state.value.failed) {
++            if (p.isPlaying || (p.playWhenReady && _state.value.loading)) {
++                p.pause()
++                _state.value = _state.value.copy(isPlaying = false, loading = false)
++            } else {
++                p.play()
++            }
++            return
++        }
++
++        // Yeni hedef
++        refreshJob?.cancel()
++        p.stop()
++        p.clearMediaItems()
++        currentKey = key
++        currentTrack = track
++        refreshedOnce = false
++        _state.value = PlayState(key = key, loading = true)
++
++        if (track.previewUrl.isBlank()) {
++            // Kayıtlı link güvensiz/boş → doğrudan sağlayıcıdan al
++            refreshedOnce = true
++            refreshAndPlay(track, key)
++        } else {
++            startPlayback(track)
++        }
++    }
++
++    fun pause() {
++        player?.pause()
++    }
++
++    fun stop() {
++        refreshJob?.cancel()
++        handler.removeCallbacks(progressTick)
++        player?.run { stop(); clearMediaItems() }
++        currentKey = ""
++        currentTrack = null
++        _state.value = PlayState()
++    }
++
++    fun stopIfKey(key: String) {
++        if (currentKey == key) stop()
++    }
++
++    fun stopIfKeyStartsWith(prefix: String) {
++        if (currentKey.startsWith(prefix)) stop()
++    }
++
++    // ── İç işler ──────────────────────────────────────────────────────────────
++
++    private fun ensurePlayer(context: Context): ExoPlayer {
++        player?.let { return it }
++        val app = context.applicationContext
++        val p = ExoPlayer.Builder(app)
++            .setAudioAttributes(
++                AudioAttributes.Builder()
++                    .setUsage(C.USAGE_MEDIA)
++                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
++                    .build(),
++                /* handleAudioFocus = */ true,
++            )
++            .setHandleAudioBecomingNoisy(true)
++            .build()
++        p.addListener(listener)
++        player = p
++
++        if (!lifecycleHooked) {
++            lifecycleHooked = true
++            ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
++                override fun onStop(owner: LifecycleOwner) {
++                    pause()   // uygulama arka plana gidince müzik susar
++                }
++            })
++        }
++        return p
++    }
++
++    private fun startPlayback(track: MusicTrack) {
++        val p = player ?: return
++        p.setMediaItem(MediaItem.fromUri(track.previewUrl))
++        p.prepare()
++        p.playWhenReady = true
++    }
++
++    private fun refreshAndPlay(track: MusicTrack, key: String) {
++        refreshJob?.cancel()
++        refreshJob = scope.launch {
++            val fresh = MusicRepository.refreshPreviewUrl(track)
++            if (currentKey != key) return@launch   // bu arada başka karta geçildi
++            if (fresh != null && fresh != track.previewUrl) {
++                val updated = track.copy(previewUrl = fresh)
++                currentTrack = updated
++                startPlayback(updated)
++            } else {
++                markFailed(key)
++            }
++        }
++    }
++
++    private fun handleError() {
++        val track = currentTrack
++        val key = currentKey
++        if (track == null || key.isEmpty()) return
++        if (!refreshedOnce) {
++            refreshedOnce = true
++            refreshAndPlay(track, key)
++        } else {
++            markFailed(key)
++        }
++    }
++
++    private fun markFailed(key: String) {
++        if (currentKey != key) return
++        player?.run { stop(); clearMediaItems() }
++        handler.removeCallbacks(progressTick)
++        _state.value = PlayState(key = key, failed = true)
++    }
++}
+diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
+new file mode 100644
+index 0000000..7d068be
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
+@@ -0,0 +1,231 @@
++package com.heftreng.app.util
++
++import android.util.Log
++import com.heftreng.app.data.model.Post
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.async
++import kotlinx.coroutines.coroutineScope
++import kotlinx.coroutines.withContext
++import org.json.JSONObject
++import java.io.IOException
++import java.net.HttpURLConnection
++import java.net.URI
++import java.net.URL
++import java.net.URLEncoder
++
++/**
++ * Gönderiye eklenen 30 saniyelik müzik önizlemesi.
++ *
++ * Firestore'a düz alanlar olarak yazılır (musicProvider, musicTrackId, ...) —
++ * projedeki link* alanlarıyla aynı desen. previewUrl bazı sağlayıcılarda
++ * (Deezer) süreli imzalı olduğu için asıl kimlik provider + trackId'dir;
++ * oynatma hata verirse MusicRepository.refreshPreviewUrl ile yenilenir.
++ */
++data class MusicTrack(
++    val provider   : String = "",   // "itunes" | "deezer"
++    val trackId    : String = "",
++    val title      : String = "",
++    val artist     : String = "",
++    val coverUrl   : String = "",
++    val previewUrl : String = "",
++) {
++    /** Oynatıcıda "aynı parça" kimliği. */
++    val key: String get() = "$provider:$trackId"
++}
++
++/** Feed gönderisinden güvenli MusicTrack üretir; müzik yoksa/geçersizse null. */
++fun Post.musicTrack(): MusicTrack? {
++    if (musicTrackId.isBlank() || musicTitle.isBlank()) return null
++    return MusicRepository.sanitize(
++        MusicTrack(
++            provider   = musicProvider,
++            trackId    = musicTrackId,
++            title      = musicTitle,
++            artist     = musicArtist,
++            coverUrl   = musicCover,
++            previewUrl = musicPreviewUrl,
++        )
++    )
++}
++
++object MusicRepository {
++
++    private const val TAG = "MusicRepo"
++
++    const val PROVIDER_ITUNES = "itunes"
++    const val PROVIDER_DEEZER = "deezer"
++
++    private val ID_REGEX = Regex("\\d{1,20}")
++    private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
++
++    // Firestore'daki URL istemci tarafından yazıldığı için rastgele bir sunucuya
++    // (IP sızıntısı / istenmeyen içerik) yönlenmesin diye yalnızca bu sağlayıcıların
++    // CDN alan adlarına izin verilir.
++    private val TRUSTED_HOST_SUFFIXES = listOf(".mzstatic.com", ".apple.com", ".dzcdn.net", ".deezer.com")
++
++    fun isTrustedUrl(url: String): Boolean {
++        if (url.isBlank()) return false
++        return try {
++            val u = URI(url)
++            val host = u.host?.lowercase() ?: return false
++            u.scheme?.equals("https", ignoreCase = true) == true &&
++                TRUSTED_HOST_SUFFIXES.any { host.endsWith(it) }
++        } catch (_: Exception) {
++            false
++        }
++    }
++
++    /** Alanları doğrular/kırpar; güvensiz URL'leri boşaltır. Geçersiz parçada null. */
++    fun sanitize(t: MusicTrack): MusicTrack? {
++        if (t.provider != PROVIDER_ITUNES && t.provider != PROVIDER_DEEZER) return null
++        if (!ID_REGEX.matches(t.trackId)) return null
++        val title = t.title.trim().take(120)
++        if (title.isBlank()) return null
++        return t.copy(
++            title      = title,
++            artist     = t.artist.trim().take(120),
++            coverUrl   = t.coverUrl.takeIf { isTrustedUrl(it) } ?: "",
++            previewUrl = t.previewUrl.takeIf { isTrustedUrl(it) } ?: "",
++        )
++    }
++
++    // ── Arama ─────────────────────────────────────────────────────────────────
++
++    /**
++     * iTunes ve Deezer'da paralel arar, sonuçları dönüşümlü birleştirir ve
++     * aynı şarkı+sanatçıyı tekilleştirir. İki sağlayıcı da başarısız olursa
++     * IOException fırlatır (arayüz "bağlantı hatası" gösterebilsin diye).
++     */
++    suspend fun search(query: String): List<MusicTrack> {
++        val q = query.trim()
++        if (q.length < 2) return emptyList()
++
++        return coroutineScope {
++            val itunes = async { safe { searchItunes(q) } }
++            val deezer = async { safe { searchDeezer(q) } }
++            val a = itunes.await()
++            val b = deezer.await()
++            if (a == null && b == null) throw IOException("music search failed")
++
++            val first  = a.orEmpty()
++            val second = b.orEmpty()
++            val out  = ArrayList<MusicTrack>()
++            val seen = HashSet<String>()
++            for (i in 0 until maxOf(first.size, second.size)) {
++                for (t in listOfNotNull(first.getOrNull(i), second.getOrNull(i))) {
++                    val sig = normalize(t.title) + "|" + normalize(t.artist)
++                    if (seen.add(sig)) out.add(t)
++                }
++            }
++            out.take(40)
++        }
++    }
++
++    private fun normalize(s: String): String = s.lowercase().replace(NON_ALNUM, "")
++
++    private suspend fun safe(block: () -> List<MusicTrack>): List<MusicTrack>? =
++        withContext(Dispatchers.IO) {
++            try {
++                block()
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                Log.w(TAG, "search provider failed: ${e.message}")
++                null
++            }
++        }
++
++    private fun searchItunes(q: String): List<MusicTrack> {
++        val url = "https://itunes.apple.com/search?term=${enc(q)}&media=music&entity=song&limit=20&country=TR"
++        val arr = JSONObject(httpGet(url)).optJSONArray("results") ?: return emptyList()
++        val out = ArrayList<MusicTrack>()
++        for (i in 0 until arr.length()) {
++            val o = arr.optJSONObject(i) ?: continue
++            val id = o.optLong("trackId", 0L)
++            val preview = o.optString("previewUrl")
++            if (id == 0L || preview.isBlank()) continue
++            val track = MusicTrack(
++                provider   = PROVIDER_ITUNES,
++                trackId    = id.toString(),
++                title      = o.optString("trackName"),
++                artist     = o.optString("artistName"),
++                coverUrl   = o.optString("artworkUrl100").replace("100x100bb", "300x300bb"),
++                previewUrl = preview,
++            )
++            sanitize(track)?.takeIf { it.previewUrl.isNotBlank() }?.let { out.add(it) }
++        }
++        return out
++    }
++
++    private fun searchDeezer(q: String): List<MusicTrack> {
++        val url = "https://api.deezer.com/search?q=${enc(q)}&limit=20"
++        val arr = JSONObject(httpGet(url)).optJSONArray("data") ?: return emptyList()
++        val out = ArrayList<MusicTrack>()
++        for (i in 0 until arr.length()) {
++            val o = arr.optJSONObject(i) ?: continue
++            if (!o.optBoolean("readable", true)) continue
++            val id = o.optLong("id", 0L)
++            val preview = o.optString("preview")
++            if (id == 0L || preview.isBlank()) continue
++            val track = MusicTrack(
++                provider   = PROVIDER_DEEZER,
++                trackId    = id.toString(),
++                title      = o.optString("title_short").ifBlank { o.optString("title") },
++                artist     = o.optJSONObject("artist")?.optString("name").orEmpty(),
++                coverUrl   = o.optJSONObject("album")?.optString("cover_medium").orEmpty(),
++                previewUrl = preview,
++            )
++            sanitize(track)?.takeIf { it.previewUrl.isNotBlank() }?.let { out.add(it) }
++        }
++        return out
++    }
++
++    // ── Önizleme URL'ini yenile ───────────────────────────────────────────────
++
++    /**
++     * Kayıtlı previewUrl süresi dolduysa / kapandıysa sağlayıcıdan güncel linki ister.
++     * Bulunamazsa (şarkı kataloğdan kalktıysa) null döner.
++     */
++    suspend fun refreshPreviewUrl(track: MusicTrack): String? = withContext(Dispatchers.IO) {
++        try {
++            val fresh: String? = when (track.provider) {
++                PROVIDER_ITUNES -> JSONObject(
++                    httpGet("https://itunes.apple.com/lookup?id=${track.trackId}&country=TR")
++                ).optJSONArray("results")?.optJSONObject(0)?.optString("previewUrl")
++
++                PROVIDER_DEEZER -> JSONObject(
++                    httpGet("https://api.deezer.com/track/${track.trackId}")
++                ).optString("preview")
++
++                else -> null
++            }
++            fresh?.takeIf { isTrustedUrl(it) }
++        } catch (e: CancellationException) {
++            throw e
++        } catch (e: Exception) {
++            Log.w(TAG, "refreshPreviewUrl failed: ${e.message}")
++            null
++        }
++    }
++
++    // ── HTTP ──────────────────────────────────────────────────────────────────
++
++    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
++
++    private fun httpGet(url: String): String {
++        val conn = URL(url).openConnection() as HttpURLConnection
++        try {
++            conn.connectTimeout = 6000
++            conn.readTimeout    = 8000
++            conn.requestMethod  = "GET"
++            conn.setRequestProperty("User-Agent", "HeftReng/1.0 (Android)")
++            conn.setRequestProperty("Accept", "application/json")
++            val code = conn.responseCode
++            if (code !in 200..299) throw IOException("HTTP $code")
++            return conn.inputStream.bufferedReader().use { it.readText() }
++        } finally {
++            conn.disconnect()
++        }
++    }
++}
+diff --git a/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt b/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
+index 79b1ee4..5a4b56b 100644
+--- a/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
++++ b/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
+@@ -859,6 +859,12 @@ class FeedViewModel @Inject constructor(
+             linkDesc      = d["linkDesc"]    as? String ?: "",
+             linkImage     = d["linkImage"]   as? String ?: "",
+             linkType      = d["linkType"]    as? String ?: "",
++            musicProvider   = d["musicProvider"]   as? String ?: "",
++            musicTrackId    = d["musicTrackId"]    as? String ?: "",
++            musicTitle      = d["musicTitle"]      as? String ?: "",
++            musicArtist     = d["musicArtist"]     as? String ?: "",
++            musicCover      = d["musicCover"]      as? String ?: "",
++            musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
+             badges        = badges,
+             repostTitle   = d["repostTitle"] as? String ?: "",
+             repostUrl     = d["repostUrl"]   as? String ?: "",
+@@ -1342,6 +1348,7 @@ class FeedViewModel @Inject constructor(
+         bookName   : String = "",
+         coverImg   : String = "",
+         context    : android.content.Context,
++        music      : com.heftreng.app.util.MusicTrack? = null,
+     ) {
+         if (uid.isEmpty()) return
+         viewModelScope.launch {
+@@ -1384,7 +1391,7 @@ class FeedViewModel @Inject constructor(
+                 val ref = storage.reference.child("posts/$uid/${System.currentTimeMillis()}.jpg")
+                 ref.putFile(compressedUri).await()
+                 val url = ref.downloadUrl.await().toString()
+-                createPost(text = text, title = title, category = category, imageURL = url, quoteText = quoteText, authorName = authorName, bookName = bookName, coverImg = coverImg, type = if (quoteText.isNotBlank()) "library_quote" else "")
++                createPost(text = text, title = title, category = category, imageURL = url, quoteText = quoteText, authorName = authorName, bookName = bookName, coverImg = coverImg, type = if (quoteText.isNotBlank()) "library_quote" else "", music = music)
+             } catch (e: Exception) {
+                 // Eskiden hata sessizce yutuluyordu → kullanıcı "fotoğraf paylaşılmıyor" diyordu, biz de nedenini göremiyorduk.
+                 com.heftreng.app.util.Analytics.recordError(e, "upload_image_post")
+@@ -1469,8 +1476,10 @@ class FeedViewModel @Inject constructor(
+     private val _createPostLoading = MutableStateFlow(false)
+     val createPostLoading = _createPostLoading.asStateFlow()
+ 
+-    fun createPost(text: String, title: String = "", category: String = "", imageURL: String = "", quoteText: String = "", authorName: String = "", bookName: String = "", coverImg: String = "", type: String = "", libraryAuthorId: String = "", libraryBookId: String = "", mentions: List<String> = emptyList(), linkUrl: String = "", linkTitle: String = "", linkDesc: String = "", linkImage: String = "", linkType: String = "") {
++    fun createPost(text: String, title: String = "", category: String = "", imageURL: String = "", quoteText: String = "", authorName: String = "", bookName: String = "", coverImg: String = "", type: String = "", libraryAuthorId: String = "", libraryBookId: String = "", mentions: List<String> = emptyList(), linkUrl: String = "", linkTitle: String = "", linkDesc: String = "", linkImage: String = "", linkType: String = "", music: com.heftreng.app.util.MusicTrack? = null) {
+         if (uid.isEmpty()) return
++        // Müzik alanları istemciden geldiği için yazmadan önce doğrula (sağlayıcı/ID/URL alan adı)
++        val safeMusic = music?.let { com.heftreng.app.util.MusicRepository.sanitize(it) }
+         viewModelScope.launch {
+             _createPostLoading.value = true
+             try {
+@@ -1538,6 +1547,12 @@ class FeedViewModel @Inject constructor(
+                     "linkImage"       to linkImage,
+                     "linkType"        to linkType,
+                     "ytVid"           to if (linkType == "youtube") linkUrl else "",
++                    "musicProvider"   to (safeMusic?.provider ?: ""),
++                    "musicTrackId"    to (safeMusic?.trackId ?: ""),
++                    "musicTitle"      to (safeMusic?.title ?: ""),
++                    "musicArtist"     to (safeMusic?.artist ?: ""),
++                    "musicCover"      to (safeMusic?.coverUrl ?: ""),
++                    "musicPreviewUrl" to (safeMusic?.previewUrl ?: ""),
+                     "likes"           to 0, "saves" to 0, "cmtCount" to 0, "reposts" to 0,
+                     "ts"              to Timestamp.now(),
+                 )).await()
+@@ -1550,6 +1565,7 @@ class FeedViewModel @Inject constructor(
+                         linkUrl.isNotBlank()   -> "link"
+                         else                   -> "text"
+                     },
++                    "has_music" to (safeMusic != null).toString(),
+                 )
+ 
+                 // Mention edilen kullanıcılara bildirim gönder (yorumlardaki mention mantığıyla aynı desen)
+diff --git a/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt b/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
+index 558f314..0872f92 100644
+--- a/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
++++ b/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
+@@ -409,6 +409,12 @@ class ProfileViewModel @Inject constructor(
+                         text          = postText,
+                         imageURL      = imageURL,
+                         ytVid         = fd["ytVid"]        as? String ?: "",
++                        musicProvider   = fd["musicProvider"] as? String ?: "",
++                        musicTrackId    = fd["musicTrackId"] as? String ?: "",
++                        musicTitle      = fd["musicTitle"] as? String ?: "",
++                        musicArtist     = fd["musicArtist"] as? String ?: "",
++                        musicCover      = fd["musicCover"] as? String ?: "",
++                        musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
+                         badges        = badges,
+                         quoteText     = quoteText,
+                         bookName      = bookName,
+@@ -807,6 +813,12 @@ class ProfileViewModel @Inject constructor(
+                         category    = fd["category"]     as? String ?: "",
+                         imageURL    = fd["imageURL"]    as? String ?: fd["imgUrl"] as? String ?: "",
+                         ytVid       = fd["ytVid"]        as? String ?: "",
++                        musicProvider   = fd["musicProvider"] as? String ?: "",
++                        musicTrackId    = fd["musicTrackId"] as? String ?: "",
++                        musicTitle      = fd["musicTitle"] as? String ?: "",
++                        musicArtist     = fd["musicArtist"] as? String ?: "",
++                        musicCover      = fd["musicCover"] as? String ?: "",
++                        musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
+                         badges      = badges,
+                         quoteText   = quoteText,
+                         bookName    = bookName,
+@@ -1308,6 +1320,12 @@ class ProfileViewModel @Inject constructor(
+                             category      = fd["category"] as? String ?: "",
+                             imageURL      = fd["imgUrl"]   as? String ?: fd["imageURL"] as? String ?: "",
+                             ytVid         = fd["ytVid"]     as? String ?: "",
++                            musicProvider   = fd["musicProvider"] as? String ?: "",
++                            musicTrackId    = fd["musicTrackId"] as? String ?: "",
++                            musicTitle      = fd["musicTitle"] as? String ?: "",
++                            musicArtist     = fd["musicArtist"] as? String ?: "",
++                            musicCover      = fd["musicCover"] as? String ?: "",
++                            musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
+                             badges        = badges,
+                             quoteText     = (quoteObj?.get("text")   as? String) ?: fd["quoteText"]  as? String ?: "",
+                             bookName      = (quoteObj?.get("book")   as? String) ?: fd["bookName"]   as? String ?: "",

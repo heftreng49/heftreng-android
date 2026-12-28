@@ -859,6 +859,12 @@ class FeedViewModel @Inject constructor(
             linkDesc      = d["linkDesc"]    as? String ?: "",
             linkImage     = d["linkImage"]   as? String ?: "",
             linkType      = d["linkType"]    as? String ?: "",
+            musicProvider   = d["musicProvider"]   as? String ?: "",
+            musicTrackId    = d["musicTrackId"]    as? String ?: "",
+            musicTitle      = d["musicTitle"]      as? String ?: "",
+            musicArtist     = d["musicArtist"]     as? String ?: "",
+            musicCover      = d["musicCover"]      as? String ?: "",
+            musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
             badges        = badges,
             repostTitle   = d["repostTitle"] as? String ?: "",
             repostUrl     = d["repostUrl"]   as? String ?: "",
@@ -1342,6 +1348,7 @@ class FeedViewModel @Inject constructor(
         bookName   : String = "",
         coverImg   : String = "",
         context    : android.content.Context,
+        music      : com.heftreng.app.util.MusicTrack? = null,
     ) {
         if (uid.isEmpty()) return
         viewModelScope.launch {
@@ -1384,7 +1391,7 @@ class FeedViewModel @Inject constructor(
                 val ref = storage.reference.child("posts/$uid/${System.currentTimeMillis()}.jpg")
                 ref.putFile(compressedUri).await()
                 val url = ref.downloadUrl.await().toString()
-                createPost(text = text, title = title, category = category, imageURL = url, quoteText = quoteText, authorName = authorName, bookName = bookName, coverImg = coverImg, type = if (quoteText.isNotBlank()) "library_quote" else "")
+                createPost(text = text, title = title, category = category, imageURL = url, quoteText = quoteText, authorName = authorName, bookName = bookName, coverImg = coverImg, type = if (quoteText.isNotBlank()) "library_quote" else "", music = music)
             } catch (e: Exception) {
                 // Eskiden hata sessizce yutuluyordu → kullanıcı "fotoğraf paylaşılmıyor" diyordu, biz de nedenini göremiyorduk.
                 com.heftreng.app.util.Analytics.recordError(e, "upload_image_post")
@@ -1469,8 +1476,10 @@ class FeedViewModel @Inject constructor(
     private val _createPostLoading = MutableStateFlow(false)
     val createPostLoading = _createPostLoading.asStateFlow()
 
-    fun createPost(text: String, title: String = "", category: String = "", imageURL: String = "", quoteText: String = "", authorName: String = "", bookName: String = "", coverImg: String = "", type: String = "", libraryAuthorId: String = "", libraryBookId: String = "", mentions: List<String> = emptyList(), linkUrl: String = "", linkTitle: String = "", linkDesc: String = "", linkImage: String = "", linkType: String = "") {
+    fun createPost(text: String, title: String = "", category: String = "", imageURL: String = "", quoteText: String = "", authorName: String = "", bookName: String = "", coverImg: String = "", type: String = "", libraryAuthorId: String = "", libraryBookId: String = "", mentions: List<String> = emptyList(), linkUrl: String = "", linkTitle: String = "", linkDesc: String = "", linkImage: String = "", linkType: String = "", music: com.heftreng.app.util.MusicTrack? = null) {
         if (uid.isEmpty()) return
+        // Müzik alanları istemciden geldiği için yazmadan önce doğrula (sağlayıcı/ID/URL alan adı)
+        val safeMusic = music?.let { com.heftreng.app.util.MusicRepository.sanitize(it) }
         viewModelScope.launch {
             _createPostLoading.value = true
             try {
@@ -1538,6 +1547,12 @@ class FeedViewModel @Inject constructor(
                     "linkImage"       to linkImage,
                     "linkType"        to linkType,
                     "ytVid"           to if (linkType == "youtube") linkUrl else "",
+                    "musicProvider"   to (safeMusic?.provider ?: ""),
+                    "musicTrackId"    to (safeMusic?.trackId ?: ""),
+                    "musicTitle"      to (safeMusic?.title ?: ""),
+                    "musicArtist"     to (safeMusic?.artist ?: ""),
+                    "musicCover"      to (safeMusic?.coverUrl ?: ""),
+                    "musicPreviewUrl" to (safeMusic?.previewUrl ?: ""),
                     "likes"           to 0, "saves" to 0, "cmtCount" to 0, "reposts" to 0,
                     "ts"              to Timestamp.now(),
                 )).await()
@@ -1550,6 +1565,7 @@ class FeedViewModel @Inject constructor(
                         linkUrl.isNotBlank()   -> "link"
                         else                   -> "text"
                     },
+                    "has_music" to (safeMusic != null).toString(),
                 )
 
                 // Mention edilen kullanıcılara bildirim gönder (yorumlardaki mention mantığıyla aynı desen)

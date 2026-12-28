@@ -52,6 +52,15 @@ data class Post(
     val linkDesc      : String     = "",  // OG description
     val linkImage     : String     = "",  // OG image
     val linkType      : String     = "",  // "youtube" | "instagram" | "link"
+    // ── Müzik (30 sn önizleme) — bkz. util/MusicRepository.kt ──────────
+    // trackId + provider asıl kimliktir; previewUrl süreli olabilir (Deezer),
+    // oynatma hata verirse MusicPlayerManager yenisini sağlayıcıdan alır.
+    val musicProvider   : String   = "",  // "itunes" | "deezer"
+    val musicTrackId    : String   = "",
+    val musicTitle      : String   = "",
+    val musicArtist     : String   = "",
+    val musicCover      : String   = "",
+    val musicPreviewUrl : String   = "",
     val badges        : List<String> = emptyList(),
     val repostTitle   : String     = "",
     val repostUrl     : String     = "",

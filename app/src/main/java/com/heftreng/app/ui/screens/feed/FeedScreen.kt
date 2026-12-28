@@ -32,6 +32,10 @@ import androidx.compose.runtime.*
 import java.net.URLEncoder
 import com.heftreng.app.util.LinkPreviewUtil
 import com.heftreng.app.ui.component.LinkPreviewCard
+import com.heftreng.app.ui.component.MusicPickerSheet
+import com.heftreng.app.ui.component.PostMusicBadge
+import com.heftreng.app.util.MusicTrack
+import com.heftreng.app.util.musicTrack
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusEvent
@@ -295,6 +299,9 @@ fun FeedScreen(
     var inlineImageUri    by remember { mutableStateOf<Uri?>(null) }
     var inlineLinkPreview by remember { mutableStateOf<com.heftreng.app.util.LinkPreview?>(null) }
     var inlineLinkLoading by remember { mutableStateOf(false) }
+    // Müzik: seçilen 30 sn'lik şarkı önizlemesi + seçici sheet
+    var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
+    var showMusicPicker   by remember { mutableStateOf(false) }
     // Inline metin değişince link tespit et
     // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
     LaunchedEffect(inlineText.length) {
@@ -496,6 +503,7 @@ fun FeedScreen(
                                                     bookName   = inlineQuote?.bookName ?: "",
                                                     coverImg   = inlineQuote?.coverImg ?: "",
                                                     context    = context,
+                                                    music      = inlineMusic,
                                                 )
                                             } else {
                                                 vm.createPost(
@@ -512,6 +520,7 @@ fun FeedScreen(
                                                     linkDesc   = inlineLinkPreview?.desc ?: "",
                                                     linkImage  = inlineLinkPreview?.image ?: "",
                                                     linkType   = inlineLinkPreview?.type ?: "",
+                                                    music      = inlineMusic,
                                                 )
                                             }
                                             inlineText          = ""
@@ -521,6 +530,7 @@ fun FeedScreen(
                                             inlineImageUri      = null
                                             inlineMentionedUids = emptyList()
                                             inlineLinkPreview   = null
+                                            inlineMusic         = null
                                             vm.clearMentionSuggestions()
                                             com.heftreng.app.util.DraftManager.clear(context)
                                             showComposeDialog = false
@@ -633,6 +643,17 @@ fun FeedScreen(
                                 )
                             }
                         }
+                        // ── Seçilen müzik (30 sn önizleme) ───────────────
+                        if (inlineMusic != null) {
+                            item {
+                                PostMusicBadge(
+                                    track       = inlineMusic!!,
+                                    instanceKey = "compose",
+                                    language    = language,
+                                    onRemove    = { inlineMusic = null },
+                                )
+                            }
+                        }
                         // ── Görsel önizleme ─────────────────────────────
                         if (inlineImageUri != null) {
                             item {
@@ -721,6 +742,15 @@ fun FeedScreen(
                                     }
                                 }
 
+                                // Müzik ekle (30 sn önizleme)
+                                IconButton(onClick = { showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
+                                    Icon(
+                                        Icons.Default.MusicNote, null,
+                                        tint     = if (inlineMusic != null) Primary else Muted,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+
                                 Spacer(Modifier.weight(1f))
                                 Text(
                                     "${inlineText.length}/1000",
@@ -736,6 +766,14 @@ fun FeedScreen(
     }
 
     
+    if (showMusicPicker) {
+        MusicPickerSheet(
+            language  = language,
+            onDismiss = { showMusicPicker = false },
+            onSelect  = { track -> inlineMusic = track; showMusicPicker = false },
+        )
+    }
+
     if (showInlineQuote) {
         QuoteDialog(
             initialText   = inlineQuote?.text ?: "",
@@ -2286,6 +2324,17 @@ fun PostCard(
                     type      = post.linkType,
                     youtubeId = ytId,
                     modifier  = Modifier.padding(bottom = 8.dp),
+                )
+            }
+
+            // Müzik rozeti — 30 sn önizleme; görsel/link olsa da gösterilir
+            val postMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl) { post.musicTrack() }
+            if (postMusic != null) {
+                PostMusicBadge(
+                    track       = postMusic,
+                    instanceKey = "post:${post.id}",
+                    language    = language,
+                    modifier    = Modifier.padding(bottom = 8.dp),
                 )
             }
         }
