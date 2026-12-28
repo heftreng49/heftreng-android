@@ -302,6 +302,7 @@ fun FeedScreen(
     // Müzik: seçilen 30 sn'lik şarkı önizlemesi + seçici sheet
     var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
     var showMusicPicker   by remember { mutableStateOf(false) }
+    var editingMusic      by remember { mutableStateOf(false) }   // true: seçili şarkının sadece kısmını değiştir
     // Inline metin değişince link tespit et
     // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
     LaunchedEffect(inlineText.length) {
@@ -651,6 +652,7 @@ fun FeedScreen(
                                     instanceKey = "compose",
                                     language    = language,
                                     onRemove    = { inlineMusic = null },
+                                    onEdit      = { editingMusic = true; showMusicPicker = true },
                                 )
                             }
                         }
@@ -743,7 +745,7 @@ fun FeedScreen(
                                 }
 
                                 // Müzik ekle (30 sn önizleme)
-                                IconButton(onClick = { showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
+                                IconButton(onClick = { editingMusic = false; showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
                                     Icon(
                                         Icons.Default.MusicNote, null,
                                         tint     = if (inlineMusic != null) Primary else Muted,
@@ -769,8 +771,9 @@ fun FeedScreen(
     if (showMusicPicker) {
         MusicPickerSheet(
             language  = language,
-            onDismiss = { showMusicPicker = false },
-            onSelect  = { track -> inlineMusic = track; showMusicPicker = false },
+            initial   = if (editingMusic) inlineMusic else null,
+            onDismiss = { showMusicPicker = false; editingMusic = false },
+            onSelect  = { track -> inlineMusic = track; showMusicPicker = false; editingMusic = false },
         )
     }
 

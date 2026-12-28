@@ -140,6 +140,8 @@ fun SavedPostsScreen(
                         musicArtist     = d["musicArtist"] as? String ?: "",
                         musicCover      = d["musicCover"] as? String ?: "",
                         musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
+                        musicStartMs    = (d["musicStartMs"] as? Number)?.toInt() ?: 0,
+                        musicDurMs      = (d["musicDurMs"] as? Number)?.toInt() ?: 0,
                         likesCount    = (d["likes"]      as? Long)?.toInt() ?: 0,
                         commentsCount = (d["cmtCount"]   as? Long)?.toInt() ?: 0,
                         repostsCount  = (d["reposts"]    as? Long)?.toInt() ?: 0,

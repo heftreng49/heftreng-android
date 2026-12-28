@@ -865,6 +865,8 @@ class FeedViewModel @Inject constructor(
             musicArtist     = d["musicArtist"]     as? String ?: "",
             musicCover      = d["musicCover"]      as? String ?: "",
             musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
+            musicStartMs    = (d["musicStartMs"] as? Number)?.toInt() ?: 0,
+            musicDurMs      = (d["musicDurMs"] as? Number)?.toInt() ?: 0,
             badges        = badges,
             repostTitle   = d["repostTitle"] as? String ?: "",
             repostUrl     = d["repostUrl"]   as? String ?: "",
@@ -1553,6 +1555,8 @@ class FeedViewModel @Inject constructor(
                     "musicArtist"     to (safeMusic?.artist ?: ""),
                     "musicCover"      to (safeMusic?.coverUrl ?: ""),
                     "musicPreviewUrl" to (safeMusic?.previewUrl ?: ""),
+                    "musicStartMs"    to (safeMusic?.startMs ?: 0),
+                    "musicDurMs"      to (safeMusic?.durationMs ?: 0),
                     "likes"           to 0, "saves" to 0, "cmtCount" to 0, "reposts" to 0,
                     "ts"              to Timestamp.now(),
                 )).await()

@@ -63,7 +63,8 @@ object MusicPlayerManager {
     private val progressTick = object : Runnable {
         override fun run() {
             val p = player ?: return
-            val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 30_000L
+            val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+                ?: (currentTrack?.playLengthMs ?: MusicRepository.PREVIEW_MS).toLong()
             val prog = (p.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
             if (kotlin.math.abs(prog - _state.value.progress) > 0.002f) {
                 _state.value = _state.value.copy(progress = prog)
@@ -190,9 +191,23 @@ object MusicPlayerManager {
 
     private fun startPlayback(track: MusicTrack) {
         val p = player ?: return
-        p.setMediaItem(MediaItem.fromUri(track.previewUrl))
+        p.setMediaItem(buildMediaItem(track))
         p.prepare()
         p.playWhenReady = true
+    }
+
+    /** Kullanıcının kırptığı kısmı (başlangıç + süre) çalmak için klip yapılandırması ekler. */
+    private fun buildMediaItem(track: MusicTrack): MediaItem {
+        val b = MediaItem.Builder().setUri(track.previewUrl)
+        if (track.startMs > 0 || track.durationMs > 0) {
+            val clip = MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(track.startMs.toLong())
+            if (track.durationMs > 0) {
+                clip.setEndPositionMs((track.startMs + track.durationMs).toLong())
+            }
+            b.setClippingConfiguration(clip.build())
+        }
+        return b.build()
     }
 
     private fun refreshAndPlay(track: MusicTrack, key: String) {

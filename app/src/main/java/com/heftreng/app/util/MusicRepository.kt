@@ -29,9 +29,15 @@ data class MusicTrack(
     val artist     : String = "",
     val coverUrl   : String = "",
     val previewUrl : String = "",
+    // Kırpma: 30 sn'lik önizleme içinden seçilen kısım. durationMs = 0 → başlangıçtan sona kadar.
+    val startMs    : Int    = 0,
+    val durationMs : Int    = 0,
 ) {
     /** Oynatıcıda "aynı parça" kimliği. */
     val key: String get() = "$provider:$trackId"
+
+    /** Seçilen kısmın uzunluğu (ms). */
+    val playLengthMs: Int get() = if (durationMs > 0) durationMs else MusicRepository.PREVIEW_MS - startMs
 }
 
 /** Feed gönderisinden güvenli MusicTrack üretir; müzik yoksa/geçersizse null. */
@@ -45,6 +51,8 @@ fun Post.musicTrack(): MusicTrack? {
             artist     = musicArtist,
             coverUrl   = musicCover,
             previewUrl = musicPreviewUrl,
+            startMs    = musicStartMs,
+            durationMs = musicDurMs,
         )
     )
 }
@@ -55,6 +63,11 @@ object MusicRepository {
 
     const val PROVIDER_ITUNES = "itunes"
     const val PROVIDER_DEEZER = "deezer"
+
+    /** Sağlayıcıların verdiği önizleme klibi ~30 sn'dir. */
+    const val PREVIEW_MS  = 30_000
+    /** Kırpılan kısım en az bu kadar olmalı. */
+    const val MIN_CLIP_MS = 5_000
 
     private val ID_REGEX = Regex("\\d{1,20}")
     private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
@@ -82,7 +95,12 @@ object MusicRepository {
         if (!ID_REGEX.matches(t.trackId)) return null
         val title = t.title.trim().take(120)
         if (title.isBlank()) return null
+        // Kırpma değerleri istemciden geldiği için güvenli aralığa çek
+        val start = t.startMs.coerceIn(0, PREVIEW_MS - MIN_CLIP_MS)
+        val dur   = if (t.durationMs <= 0) 0 else t.durationMs.coerceIn(MIN_CLIP_MS, PREVIEW_MS - start)
         return t.copy(
+            startMs    = start,
+            durationMs = dur,
             title      = title,
             artist     = t.artist.trim().take(120),
             coverUrl   = t.coverUrl.takeIf { isTrustedUrl(it) } ?: "",

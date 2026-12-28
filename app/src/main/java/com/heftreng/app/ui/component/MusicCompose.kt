@@ -25,10 +25,13 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -38,6 +41,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -79,6 +84,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Gönderideki / yazma ekranındaki müzik rozeti
@@ -93,9 +99,11 @@ fun PostMusicBadge(
     language    : String = "tr",
     modifier    : Modifier = Modifier,
     onRemove    : (() -> Unit)? = null,
+    onEdit      : (() -> Unit)? = null,   // yazma ekranında "kısmı değiştir" (makas)
 ) {
     val context = LocalContext.current
     val ku = language == "ku"
+    val secs = (track.playLengthMs + 500) / 1000
 
     // Sadece bu örneğin durumu: başka kart çalarken bu rozet yeniden çizilmez.
     val play by remember(instanceKey) {
@@ -213,7 +221,7 @@ fun PostMusicBadge(
                         trackColor = Divider,
                     )
                     Text(
-                        if (ku) "30 çirke" else "30 sn",
+                        if (ku) "$secs çirke" else "$secs sn",
                         color    = Muted,
                         fontSize = 10.sp,
                     )
@@ -222,13 +230,25 @@ fun PostMusicBadge(
         }
 
         if (onRemove != null) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    Icons.Default.Close,
-                    contentDescription = if (ku) "Rake" else "Kaldır",
-                    tint     = Muted,
-                    modifier = Modifier.size(18.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onEdit != null) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            Icons.Default.ContentCut,
+                            contentDescription = if (ku) "Beşê biguherîne" else "Kısmı değiştir",
+                            tint     = Primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = if (ku) "Rake" else "Kaldır",
+                        tint     = Muted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         } else {
             Icon(
@@ -248,10 +268,13 @@ fun PostMusicBadge(
 @Composable
 fun MusicPickerSheet(
     language  : String = "tr",
+    initial   : MusicTrack? = null,   // verilirse doğrudan kırpma adımı açılır (seçili şarkının kısmını değiştir)
     onDismiss : () -> Unit,
     onSelect  : (MusicTrack) -> Unit,
 ) {
     val ku = language == "ku"
+    // Şarkı seçildikten sonra gelen "kısmı kırp" adımındaki parça
+    var pending by remember { mutableStateOf(initial) }
     val focusRequester = remember { FocusRequester() }
     val focusManager   = LocalFocusManager.current
 
@@ -306,7 +329,17 @@ fun MusicPickerSheet(
             }
         },
     ) {
-        Column(
+        val trimTrack = pending
+        if (trimTrack != null) {
+            MusicTrimPanel(
+                track     = trimTrack,
+                ku        = ku,
+                onBack    = if (initial == null) {
+                    { MusicPlayerManager.stopIfKey("pick:trim"); pending = null }
+                } else null,
+                onConfirm = onSelect,
+            )
+        } else Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.92f)
@@ -389,7 +422,7 @@ fun MusicPickerSheet(
                                 MusicTrackRow(
                                     track = track,
                                     ku    = ku,
-                                    onPick = { onSelect(track) },
+                                    onPick = { MusicPlayerManager.stop(); pending = track },
                                 )
                                 HorizontalDivider(color = Divider, thickness = 0.5.dp)
                             }
@@ -406,6 +439,188 @@ fun MusicPickerSheet(
                 textAlign = TextAlign.Center,
                 modifier  = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
             )
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  Kırpma adımı — 30 sn'lik önizleme içinden istenen kısmı seç (en az 5 sn)
+// ─────────────────────────────────────────────────────────────────────────────
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MusicTrimPanel(
+    track     : MusicTrack,
+    ku        : Boolean,
+    onBack    : (() -> Unit)?,
+    onConfirm : (MusicTrack) -> Unit,
+) {
+    val context = LocalContext.current
+    val key     = "pick:trim"
+    val totalS  = MusicRepository.PREVIEW_MS / 1000f
+    val minS    = MusicRepository.MIN_CLIP_MS / 1000f
+
+    var range by remember {
+        mutableStateOf((track.startMs / 1000f)..((track.startMs + track.playLengthMs) / 1000f))
+    }
+
+    val play by remember {
+        MusicPlayerManager.state
+            .map { if (it.key == key) it else MusicPlayerManager.PlayState() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = MusicPlayerManager.PlayState())
+
+    fun clip(): MusicTrack {
+        val s = range.start.roundToInt() * 1000
+        val e = range.endInclusive.roundToInt() * 1000
+        val full = s == 0 && e >= MusicRepository.PREVIEW_MS
+        return track.copy(startMs = s, durationMs = if (full) 0 else e - s)
+    }
+
+    fun fmt(x: Float): String {
+        val t = x.roundToInt()
+        return "%d:%02d".format(t / 60, t % 60)
+    }
+
+    val lenS = (range.endInclusive - range.start).roundToInt()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 16.dp)
+            .navigationBarsPadding(),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Default.ContentCut, null, tint = Primary, modifier = Modifier.size(20.dp))
+            Text(
+                if (ku) "Beşê hilbijêre" else "Kısmı seç",
+                color = OnBackground, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+
+        // Şarkı özeti
+        Row(
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (track.coverUrl.isNotBlank()) {
+                AsyncImage(
+                    model              = track.coverUrl,
+                    contentDescription = null,
+                    modifier           = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
+                    contentScale       = ContentScale.Crop,
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Primary.copy(alpha = 0.15f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(26.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    track.title, color = OnBackground, fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    track.artist, color = Muted, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // Seçilen aralık
+        Text(
+            "${fmt(range.start)} – ${fmt(range.endInclusive)}  ·  " + if (ku) "$lenS çirke" else "$lenS sn",
+            color = Primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        )
+
+        RangeSlider(
+            value         = range,
+            onValueChange = { r ->
+                var st = r.start
+                var en = r.endInclusive
+                // En az 5 sn: hangi uç sürükleniyorsa diğerini değil, onu geri çek
+                if (en - st < minS) {
+                    if (st != range.start) st = en - minS else en = st + minS
+                }
+                range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
+            },
+            onValueChangeFinished = {
+                // Aralık değişti → eski klip geçersiz; çalıyorsa yeni kısımla baştan başlat
+                val wasActive = play.isPlaying || play.loading
+                MusicPlayerManager.stopIfKey(key)
+                if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
+            },
+            valueRange = 0f..totalS,
+            steps      = (MusicRepository.PREVIEW_MS / 1000) - 1,   // 1 sn adımlar
+            colors     = SliderDefaults.colors(
+                thumbColor         = Primary,
+                activeTrackColor   = Primary,
+                inactiveTrackColor = Divider,
+            ),
+        )
+
+        Text(
+            if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
+            else    "Başlangıcı ve bitişi kaydır (en az 5 sn)",
+            color = Muted, fontSize = 11.sp,
+            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+        )
+
+        // Seçilen kısmı dinle
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            TextButton(onClick = { MusicPlayerManager.toggle(context, clip(), key) }) {
+                if (play.loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp,
+                    )
+                } else {
+                    Icon(
+                        if (play.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        null, tint = if (play.failed) Error else Primary, modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.size(6.dp))
+                Text(
+                    if (play.isPlaying) { if (ku) "Rawestîne" else "Duraklat" }
+                    else                { if (ku) "Bibihîse" else "Dinle" },
+                    color = Primary, fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+
+        Row(
+            modifier              = Modifier.fillMaxWidth(),
+            verticalAlignment     = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (onBack != null) {
+                TextButton(onClick = onBack) {
+                    Text(if (ku) "Vegere" else "Geri", color = Muted)
+                }
+            }
+            Button(
+                onClick  = { onConfirm(clip()) },
+                modifier = Modifier.weight(1f),
+                colors   = ButtonDefaults.buttonColors(containerColor = Primary),
+                shape    = RoundedCornerShape(14.dp),
+            ) {
+                Text(if (ku) "Zêde bike" else "Ekle", fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

@@ -1,8 +1,8 @@
 diff --git a/app/src/main/java/com/heftreng/app/data/model/Models.kt b/app/src/main/java/com/heftreng/app/data/model/Models.kt
-index 5180d14..dba50f7 100644
+index 5180d14..bb4b731 100644
 --- a/app/src/main/java/com/heftreng/app/data/model/Models.kt
 +++ b/app/src/main/java/com/heftreng/app/data/model/Models.kt
-@@ -52,6 +52,15 @@ data class Post(
+@@ -52,6 +52,17 @@ data class Post(
      val linkDesc      : String     = "",  // OG description
      val linkImage     : String     = "",  // OG image
      val linkType      : String     = "",  // "youtube" | "instagram" | "link"
@@ -15,15 +15,17 @@ index 5180d14..dba50f7 100644
 +    val musicArtist     : String   = "",
 +    val musicCover      : String   = "",
 +    val musicPreviewUrl : String   = "",
++    val musicStartMs    : Int      = 0,   // kırpma: 30 sn içinde başlangıç (ms)
++    val musicDurMs      : Int      = 0,   // kırpma: süre (ms), 0 = sona kadar
      val badges        : List<String> = emptyList(),
      val repostTitle   : String     = "",
      val repostUrl     : String     = "",
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 new file mode 100644
-index 0000000..9072da4
+index 0000000..7664353
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
-@@ -0,0 +1,518 @@
+@@ -0,0 +1,733 @@
 +package com.heftreng.app.ui.component
 +
 +import androidx.compose.foundation.background
@@ -51,10 +53,13 @@ index 0000000..9072da4
 +import androidx.compose.foundation.text.KeyboardOptions
 +import androidx.compose.material.icons.Icons
 +import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.ContentCut
 +import androidx.compose.material.icons.filled.MusicNote
 +import androidx.compose.material.icons.filled.Pause
 +import androidx.compose.material.icons.filled.PlayArrow
 +import androidx.compose.material.icons.filled.Search
++import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
 +import androidx.compose.material3.CircularProgressIndicator
 +import androidx.compose.material3.ExperimentalMaterial3Api
 +import androidx.compose.material3.HorizontalDivider
@@ -64,6 +69,8 @@ index 0000000..9072da4
 +import androidx.compose.material3.ModalBottomSheet
 +import androidx.compose.material3.OutlinedTextField
 +import androidx.compose.material3.OutlinedTextFieldDefaults
++import androidx.compose.material3.RangeSlider
++import androidx.compose.material3.SliderDefaults
 +import androidx.compose.material3.Text
 +import androidx.compose.material3.TextButton
 +import androidx.compose.material3.rememberModalBottomSheetState
@@ -105,6 +112,7 @@ index 0000000..9072da4
 +import kotlinx.coroutines.delay
 +import kotlinx.coroutines.flow.distinctUntilChanged
 +import kotlinx.coroutines.flow.map
++import kotlin.math.roundToInt
 +
 +// ─────────────────────────────────────────────────────────────────────────────
 +//  Gönderideki / yazma ekranındaki müzik rozeti
@@ -119,9 +127,11 @@ index 0000000..9072da4
 +    language    : String = "tr",
 +    modifier    : Modifier = Modifier,
 +    onRemove    : (() -> Unit)? = null,
++    onEdit      : (() -> Unit)? = null,   // yazma ekranında "kısmı değiştir" (makas)
 +) {
 +    val context = LocalContext.current
 +    val ku = language == "ku"
++    val secs = (track.playLengthMs + 500) / 1000
 +
 +    // Sadece bu örneğin durumu: başka kart çalarken bu rozet yeniden çizilmez.
 +    val play by remember(instanceKey) {
@@ -239,7 +249,7 @@ index 0000000..9072da4
 +                        trackColor = Divider,
 +                    )
 +                    Text(
-+                        if (ku) "30 çirke" else "30 sn",
++                        if (ku) "$secs çirke" else "$secs sn",
 +                        color    = Muted,
 +                        fontSize = 10.sp,
 +                    )
@@ -248,13 +258,25 @@ index 0000000..9072da4
 +        }
 +
 +        if (onRemove != null) {
-+            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-+                Icon(
-+                    Icons.Default.Close,
-+                    contentDescription = if (ku) "Rake" else "Kaldır",
-+                    tint     = Muted,
-+                    modifier = Modifier.size(18.dp),
-+                )
++            Row(verticalAlignment = Alignment.CenterVertically) {
++                if (onEdit != null) {
++                    IconButton(onClick = onEdit, modifier = Modifier.size(32.dp)) {
++                        Icon(
++                            Icons.Default.ContentCut,
++                            contentDescription = if (ku) "Beşê biguherîne" else "Kısmı değiştir",
++                            tint     = Primary,
++                            modifier = Modifier.size(18.dp),
++                        )
++                    }
++                }
++                IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
++                    Icon(
++                        Icons.Default.Close,
++                        contentDescription = if (ku) "Rake" else "Kaldır",
++                        tint     = Muted,
++                        modifier = Modifier.size(18.dp),
++                    )
++                }
 +            }
 +        } else {
 +            Icon(
@@ -274,10 +296,13 @@ index 0000000..9072da4
 +@Composable
 +fun MusicPickerSheet(
 +    language  : String = "tr",
++    initial   : MusicTrack? = null,   // verilirse doğrudan kırpma adımı açılır (seçili şarkının kısmını değiştir)
 +    onDismiss : () -> Unit,
 +    onSelect  : (MusicTrack) -> Unit,
 +) {
 +    val ku = language == "ku"
++    // Şarkı seçildikten sonra gelen "kısmı kırp" adımındaki parça
++    var pending by remember { mutableStateOf(initial) }
 +    val focusRequester = remember { FocusRequester() }
 +    val focusManager   = LocalFocusManager.current
 +
@@ -332,7 +357,17 @@ index 0000000..9072da4
 +            }
 +        },
 +    ) {
-+        Column(
++        val trimTrack = pending
++        if (trimTrack != null) {
++            MusicTrimPanel(
++                track     = trimTrack,
++                ku        = ku,
++                onBack    = if (initial == null) {
++                    { MusicPlayerManager.stopIfKey("pick:trim"); pending = null }
++                } else null,
++                onConfirm = onSelect,
++            )
++        } else Column(
 +            modifier = Modifier
 +                .fillMaxWidth()
 +                .fillMaxHeight(0.92f)
@@ -415,7 +450,7 @@ index 0000000..9072da4
 +                                MusicTrackRow(
 +                                    track = track,
 +                                    ku    = ku,
-+                                    onPick = { onSelect(track) },
++                                    onPick = { MusicPlayerManager.stop(); pending = track },
 +                                )
 +                                HorizontalDivider(color = Divider, thickness = 0.5.dp)
 +                            }
@@ -432,6 +467,188 @@ index 0000000..9072da4
 +                textAlign = TextAlign.Center,
 +                modifier  = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
 +            )
++        }
++    }
++}
++
++// ─────────────────────────────────────────────────────────────────────────────
++//  Kırpma adımı — 30 sn'lik önizleme içinden istenen kısmı seç (en az 5 sn)
++// ─────────────────────────────────────────────────────────────────────────────
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++private fun MusicTrimPanel(
++    track     : MusicTrack,
++    ku        : Boolean,
++    onBack    : (() -> Unit)?,
++    onConfirm : (MusicTrack) -> Unit,
++) {
++    val context = LocalContext.current
++    val key     = "pick:trim"
++    val totalS  = MusicRepository.PREVIEW_MS / 1000f
++    val minS    = MusicRepository.MIN_CLIP_MS / 1000f
++
++    var range by remember {
++        mutableStateOf((track.startMs / 1000f)..((track.startMs + track.playLengthMs) / 1000f))
++    }
++
++    val play by remember {
++        MusicPlayerManager.state
++            .map { if (it.key == key) it else MusicPlayerManager.PlayState() }
++            .distinctUntilChanged()
++    }.collectAsState(initial = MusicPlayerManager.PlayState())
++
++    fun clip(): MusicTrack {
++        val s = range.start.roundToInt() * 1000
++        val e = range.endInclusive.roundToInt() * 1000
++        val full = s == 0 && e >= MusicRepository.PREVIEW_MS
++        return track.copy(startMs = s, durationMs = if (full) 0 else e - s)
++    }
++
++    fun fmt(x: Float): String {
++        val t = x.roundToInt()
++        return "%d:%02d".format(t / 60, t % 60)
++    }
++
++    val lenS = (range.endInclusive - range.start).roundToInt()
++
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .padding(horizontal = 16.dp)
++            .padding(bottom = 16.dp)
++            .navigationBarsPadding(),
++        verticalArrangement = Arrangement.spacedBy(14.dp),
++    ) {
++        Row(
++            verticalAlignment     = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(8.dp),
++        ) {
++            Icon(Icons.Default.ContentCut, null, tint = Primary, modifier = Modifier.size(20.dp))
++            Text(
++                if (ku) "Beşê hilbijêre" else "Kısmı seç",
++                color = OnBackground, fontSize = 17.sp, fontWeight = FontWeight.Bold,
++            )
++        }
++
++        // Şarkı özeti
++        Row(
++            verticalAlignment     = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++        ) {
++            if (track.coverUrl.isNotBlank()) {
++                AsyncImage(
++                    model              = track.coverUrl,
++                    contentDescription = null,
++                    modifier           = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
++                    contentScale       = ContentScale.Crop,
++                )
++            } else {
++                Box(
++                    modifier = Modifier
++                        .size(56.dp)
++                        .clip(RoundedCornerShape(10.dp))
++                        .background(Primary.copy(alpha = 0.15f)),
++                    contentAlignment = Alignment.Center,
++                ) {
++                    Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(26.dp))
++                }
++            }
++            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
++                Text(
++                    track.title, color = OnBackground, fontSize = 15.sp,
++                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
++                )
++                Text(
++                    track.artist, color = Muted, fontSize = 12.sp,
++                    maxLines = 1, overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++
++        // Seçilen aralık
++        Text(
++            "${fmt(range.start)} – ${fmt(range.endInclusive)}  ·  " + if (ku) "$lenS çirke" else "$lenS sn",
++            color = Primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
++            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
++        )
++
++        RangeSlider(
++            value         = range,
++            onValueChange = { r ->
++                var st = r.start
++                var en = r.endInclusive
++                // En az 5 sn: hangi uç sürükleniyorsa diğerini değil, onu geri çek
++                if (en - st < minS) {
++                    if (st != range.start) st = en - minS else en = st + minS
++                }
++                range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
++            },
++            onValueChangeFinished = {
++                // Aralık değişti → eski klip geçersiz; çalıyorsa yeni kısımla baştan başlat
++                val wasActive = play.isPlaying || play.loading
++                MusicPlayerManager.stopIfKey(key)
++                if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
++            },
++            valueRange = 0f..totalS,
++            steps      = (MusicRepository.PREVIEW_MS / 1000) - 1,   // 1 sn adımlar
++            colors     = SliderDefaults.colors(
++                thumbColor         = Primary,
++                activeTrackColor   = Primary,
++                inactiveTrackColor = Divider,
++            ),
++        )
++
++        Text(
++            if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
++            else    "Başlangıcı ve bitişi kaydır (en az 5 sn)",
++            color = Muted, fontSize = 11.sp,
++            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
++        )
++
++        // Seçilen kısmı dinle
++        Row(
++            modifier              = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.Center,
++        ) {
++            TextButton(onClick = { MusicPlayerManager.toggle(context, clip(), key) }) {
++                if (play.loading) {
++                    CircularProgressIndicator(
++                        modifier = Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp,
++                    )
++                } else {
++                    Icon(
++                        if (play.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
++                        null, tint = if (play.failed) Error else Primary, modifier = Modifier.size(22.dp),
++                    )
++                }
++                Spacer(Modifier.size(6.dp))
++                Text(
++                    if (play.isPlaying) { if (ku) "Rawestîne" else "Duraklat" }
++                    else                { if (ku) "Bibihîse" else "Dinle" },
++                    color = Primary, fontWeight = FontWeight.SemiBold,
++                )
++            }
++        }
++
++        Row(
++            modifier              = Modifier.fillMaxWidth(),
++            verticalAlignment     = Alignment.CenterVertically,
++            horizontalArrangement = Arrangement.spacedBy(10.dp),
++        ) {
++            if (onBack != null) {
++                TextButton(onClick = onBack) {
++                    Text(if (ku) "Vegere" else "Geri", color = Muted)
++                }
++            }
++            Button(
++                onClick  = { onConfirm(clip()) },
++                modifier = Modifier.weight(1f),
++                colors   = ButtonDefaults.buttonColors(containerColor = Primary),
++                shape    = RoundedCornerShape(14.dp),
++            ) {
++                Text(if (ku) "Zêde bike" else "Ekle", fontWeight = FontWeight.Bold)
++            }
 +        }
 +    }
 +}
@@ -543,7 +760,7 @@ index 0000000..9072da4
 +    }
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
-index cc9a402..e198ab7 100644
+index cc9a402..4704fbe 100644
 --- a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
 +++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
 @@ -32,6 +32,10 @@ import androidx.compose.runtime.*
@@ -557,17 +774,18 @@ index cc9a402..e198ab7 100644
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.focus.onFocusEvent
-@@ -295,6 +299,9 @@ fun FeedScreen(
+@@ -295,6 +299,10 @@ fun FeedScreen(
      var inlineImageUri    by remember { mutableStateOf<Uri?>(null) }
      var inlineLinkPreview by remember { mutableStateOf<com.heftreng.app.util.LinkPreview?>(null) }
      var inlineLinkLoading by remember { mutableStateOf(false) }
 +    // Müzik: seçilen 30 sn'lik şarkı önizlemesi + seçici sheet
 +    var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
 +    var showMusicPicker   by remember { mutableStateOf(false) }
++    var editingMusic      by remember { mutableStateOf(false) }   // true: seçili şarkının sadece kısmını değiştir
      // Inline metin değişince link tespit et
      // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
      LaunchedEffect(inlineText.length) {
-@@ -496,6 +503,7 @@ fun FeedScreen(
+@@ -496,6 +504,7 @@ fun FeedScreen(
                                                      bookName   = inlineQuote?.bookName ?: "",
                                                      coverImg   = inlineQuote?.coverImg ?: "",
                                                      context    = context,
@@ -575,7 +793,7 @@ index cc9a402..e198ab7 100644
                                                  )
                                              } else {
                                                  vm.createPost(
-@@ -512,6 +520,7 @@ fun FeedScreen(
+@@ -512,6 +521,7 @@ fun FeedScreen(
                                                      linkDesc   = inlineLinkPreview?.desc ?: "",
                                                      linkImage  = inlineLinkPreview?.image ?: "",
                                                      linkType   = inlineLinkPreview?.type ?: "",
@@ -583,7 +801,7 @@ index cc9a402..e198ab7 100644
                                                  )
                                              }
                                              inlineText          = ""
-@@ -521,6 +530,7 @@ fun FeedScreen(
+@@ -521,6 +531,7 @@ fun FeedScreen(
                                              inlineImageUri      = null
                                              inlineMentionedUids = emptyList()
                                              inlineLinkPreview   = null
@@ -591,7 +809,7 @@ index cc9a402..e198ab7 100644
                                              vm.clearMentionSuggestions()
                                              com.heftreng.app.util.DraftManager.clear(context)
                                              showComposeDialog = false
-@@ -633,6 +643,17 @@ fun FeedScreen(
+@@ -633,6 +644,18 @@ fun FeedScreen(
                                  )
                              }
                          }
@@ -603,18 +821,19 @@ index cc9a402..e198ab7 100644
 +                                    instanceKey = "compose",
 +                                    language    = language,
 +                                    onRemove    = { inlineMusic = null },
++                                    onEdit      = { editingMusic = true; showMusicPicker = true },
 +                                )
 +                            }
 +                        }
                          // ── Görsel önizleme ─────────────────────────────
                          if (inlineImageUri != null) {
                              item {
-@@ -721,6 +742,15 @@ fun FeedScreen(
+@@ -721,6 +744,15 @@ fun FeedScreen(
                                      }
                                  }
  
 +                                // Müzik ekle (30 sn önizleme)
-+                                IconButton(onClick = { showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
++                                IconButton(onClick = { editingMusic = false; showMusicPicker = true }, modifier = Modifier.size(36.dp)) {
 +                                    Icon(
 +                                        Icons.Default.MusicNote, null,
 +                                        tint     = if (inlineMusic != null) Primary else Muted,
@@ -625,22 +844,23 @@ index cc9a402..e198ab7 100644
                                  Spacer(Modifier.weight(1f))
                                  Text(
                                      "${inlineText.length}/1000",
-@@ -736,6 +766,14 @@ fun FeedScreen(
+@@ -736,6 +768,15 @@ fun FeedScreen(
      }
  
      
 +    if (showMusicPicker) {
 +        MusicPickerSheet(
 +            language  = language,
-+            onDismiss = { showMusicPicker = false },
-+            onSelect  = { track -> inlineMusic = track; showMusicPicker = false },
++            initial   = if (editingMusic) inlineMusic else null,
++            onDismiss = { showMusicPicker = false; editingMusic = false },
++            onSelect  = { track -> inlineMusic = track; showMusicPicker = false; editingMusic = false },
 +        )
 +    }
 +
      if (showInlineQuote) {
          QuoteDialog(
              initialText   = inlineQuote?.text ?: "",
-@@ -2288,6 +2326,17 @@ fun PostCard(
+@@ -2288,6 +2329,17 @@ fun PostCard(
                      modifier  = Modifier.padding(bottom = 8.dp),
                  )
              }
@@ -659,10 +879,10 @@ index cc9a402..e198ab7 100644
  
          // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
-index e993bbf..4f30ba7 100644
+index e993bbf..6261e2b 100644
 --- a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
 +++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
-@@ -134,6 +134,12 @@ fun SavedPostsScreen(
+@@ -134,6 +134,14 @@ fun SavedPostsScreen(
                          title         = d["title"]       as? String ?: "",
                          category      = d["category"]    as? String ?: "",
                          imageURL      = d["imageURL"]    as? String ?: d["imgUrl"]  as? String ?: "",
@@ -672,15 +892,17 @@ index e993bbf..4f30ba7 100644
 +                        musicArtist     = d["musicArtist"] as? String ?: "",
 +                        musicCover      = d["musicCover"] as? String ?: "",
 +                        musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
++                        musicStartMs    = (d["musicStartMs"] as? Number)?.toInt() ?: 0,
++                        musicDurMs      = (d["musicDurMs"] as? Number)?.toInt() ?: 0,
                          likesCount    = (d["likes"]      as? Long)?.toInt() ?: 0,
                          commentsCount = (d["cmtCount"]   as? Long)?.toInt() ?: 0,
                          repostsCount  = (d["reposts"]    as? Long)?.toInt() ?: 0,
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt b/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt
 new file mode 100644
-index 0000000..ae92b09
+index 0000000..3438c12
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,246 @@
 +package com.heftreng.app.util
 +
 +import android.content.Context
@@ -746,7 +968,8 @@ index 0000000..ae92b09
 +    private val progressTick = object : Runnable {
 +        override fun run() {
 +            val p = player ?: return
-+            val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 30_000L
++            val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 }
++                ?: (currentTrack?.playLengthMs ?: MusicRepository.PREVIEW_MS).toLong()
 +            val prog = (p.currentPosition.toFloat() / dur).coerceIn(0f, 1f)
 +            if (kotlin.math.abs(prog - _state.value.progress) > 0.002f) {
 +                _state.value = _state.value.copy(progress = prog)
@@ -873,9 +1096,23 @@ index 0000000..ae92b09
 +
 +    private fun startPlayback(track: MusicTrack) {
 +        val p = player ?: return
-+        p.setMediaItem(MediaItem.fromUri(track.previewUrl))
++        p.setMediaItem(buildMediaItem(track))
 +        p.prepare()
 +        p.playWhenReady = true
++    }
++
++    /** Kullanıcının kırptığı kısmı (başlangıç + süre) çalmak için klip yapılandırması ekler. */
++    private fun buildMediaItem(track: MusicTrack): MediaItem {
++        val b = MediaItem.Builder().setUri(track.previewUrl)
++        if (track.startMs > 0 || track.durationMs > 0) {
++            val clip = MediaItem.ClippingConfiguration.Builder()
++                .setStartPositionMs(track.startMs.toLong())
++            if (track.durationMs > 0) {
++                clip.setEndPositionMs((track.startMs + track.durationMs).toLong())
++            }
++            b.setClippingConfiguration(clip.build())
++        }
++        return b.build()
 +    }
 +
 +    private fun refreshAndPlay(track: MusicTrack, key: String) {
@@ -914,10 +1151,10 @@ index 0000000..ae92b09
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 new file mode 100644
-index 0000000..7d068be
+index 0000000..3b36e91
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,249 @@
 +package com.heftreng.app.util
 +
 +import android.util.Log
@@ -949,9 +1186,15 @@ index 0000000..7d068be
 +    val artist     : String = "",
 +    val coverUrl   : String = "",
 +    val previewUrl : String = "",
++    // Kırpma: 30 sn'lik önizleme içinden seçilen kısım. durationMs = 0 → başlangıçtan sona kadar.
++    val startMs    : Int    = 0,
++    val durationMs : Int    = 0,
 +) {
 +    /** Oynatıcıda "aynı parça" kimliği. */
 +    val key: String get() = "$provider:$trackId"
++
++    /** Seçilen kısmın uzunluğu (ms). */
++    val playLengthMs: Int get() = if (durationMs > 0) durationMs else MusicRepository.PREVIEW_MS - startMs
 +}
 +
 +/** Feed gönderisinden güvenli MusicTrack üretir; müzik yoksa/geçersizse null. */
@@ -965,6 +1208,8 @@ index 0000000..7d068be
 +            artist     = musicArtist,
 +            coverUrl   = musicCover,
 +            previewUrl = musicPreviewUrl,
++            startMs    = musicStartMs,
++            durationMs = musicDurMs,
 +        )
 +    )
 +}
@@ -975,6 +1220,11 @@ index 0000000..7d068be
 +
 +    const val PROVIDER_ITUNES = "itunes"
 +    const val PROVIDER_DEEZER = "deezer"
++
++    /** Sağlayıcıların verdiği önizleme klibi ~30 sn'dir. */
++    const val PREVIEW_MS  = 30_000
++    /** Kırpılan kısım en az bu kadar olmalı. */
++    const val MIN_CLIP_MS = 5_000
 +
 +    private val ID_REGEX = Regex("\\d{1,20}")
 +    private val NON_ALNUM = Regex("[^\\p{L}\\p{N}]+")
@@ -1002,7 +1252,12 @@ index 0000000..7d068be
 +        if (!ID_REGEX.matches(t.trackId)) return null
 +        val title = t.title.trim().take(120)
 +        if (title.isBlank()) return null
++        // Kırpma değerleri istemciden geldiği için güvenli aralığa çek
++        val start = t.startMs.coerceIn(0, PREVIEW_MS - MIN_CLIP_MS)
++        val dur   = if (t.durationMs <= 0) 0 else t.durationMs.coerceIn(MIN_CLIP_MS, PREVIEW_MS - start)
 +        return t.copy(
++            startMs    = start,
++            durationMs = dur,
 +            title      = title,
 +            artist     = t.artist.trim().take(120),
 +            coverUrl   = t.coverUrl.takeIf { isTrustedUrl(it) } ?: "",
@@ -1150,10 +1405,10 @@ index 0000000..7d068be
 +    }
 +}
 diff --git a/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt b/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
-index 79b1ee4..5a4b56b 100644
+index 79b1ee4..13be3b3 100644
 --- a/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
 +++ b/app/src/main/java/com/heftreng/app/viewmodel/FeedViewModel.kt
-@@ -859,6 +859,12 @@ class FeedViewModel @Inject constructor(
+@@ -859,6 +859,14 @@ class FeedViewModel @Inject constructor(
              linkDesc      = d["linkDesc"]    as? String ?: "",
              linkImage     = d["linkImage"]   as? String ?: "",
              linkType      = d["linkType"]    as? String ?: "",
@@ -1163,10 +1418,12 @@ index 79b1ee4..5a4b56b 100644
 +            musicArtist     = d["musicArtist"]     as? String ?: "",
 +            musicCover      = d["musicCover"]      as? String ?: "",
 +            musicPreviewUrl = d["musicPreviewUrl"] as? String ?: "",
++            musicStartMs    = (d["musicStartMs"] as? Number)?.toInt() ?: 0,
++            musicDurMs      = (d["musicDurMs"] as? Number)?.toInt() ?: 0,
              badges        = badges,
              repostTitle   = d["repostTitle"] as? String ?: "",
              repostUrl     = d["repostUrl"]   as? String ?: "",
-@@ -1342,6 +1348,7 @@ class FeedViewModel @Inject constructor(
+@@ -1342,6 +1350,7 @@ class FeedViewModel @Inject constructor(
          bookName   : String = "",
          coverImg   : String = "",
          context    : android.content.Context,
@@ -1174,7 +1431,7 @@ index 79b1ee4..5a4b56b 100644
      ) {
          if (uid.isEmpty()) return
          viewModelScope.launch {
-@@ -1384,7 +1391,7 @@ class FeedViewModel @Inject constructor(
+@@ -1384,7 +1393,7 @@ class FeedViewModel @Inject constructor(
                  val ref = storage.reference.child("posts/$uid/${System.currentTimeMillis()}.jpg")
                  ref.putFile(compressedUri).await()
                  val url = ref.downloadUrl.await().toString()
@@ -1183,7 +1440,7 @@ index 79b1ee4..5a4b56b 100644
              } catch (e: Exception) {
                  // Eskiden hata sessizce yutuluyordu → kullanıcı "fotoğraf paylaşılmıyor" diyordu, biz de nedenini göremiyorduk.
                  com.heftreng.app.util.Analytics.recordError(e, "upload_image_post")
-@@ -1469,8 +1476,10 @@ class FeedViewModel @Inject constructor(
+@@ -1469,8 +1478,10 @@ class FeedViewModel @Inject constructor(
      private val _createPostLoading = MutableStateFlow(false)
      val createPostLoading = _createPostLoading.asStateFlow()
  
@@ -1195,7 +1452,7 @@ index 79b1ee4..5a4b56b 100644
          viewModelScope.launch {
              _createPostLoading.value = true
              try {
-@@ -1538,6 +1547,12 @@ class FeedViewModel @Inject constructor(
+@@ -1538,6 +1549,14 @@ class FeedViewModel @Inject constructor(
                      "linkImage"       to linkImage,
                      "linkType"        to linkType,
                      "ytVid"           to if (linkType == "youtube") linkUrl else "",
@@ -1205,10 +1462,12 @@ index 79b1ee4..5a4b56b 100644
 +                    "musicArtist"     to (safeMusic?.artist ?: ""),
 +                    "musicCover"      to (safeMusic?.coverUrl ?: ""),
 +                    "musicPreviewUrl" to (safeMusic?.previewUrl ?: ""),
++                    "musicStartMs"    to (safeMusic?.startMs ?: 0),
++                    "musicDurMs"      to (safeMusic?.durationMs ?: 0),
                      "likes"           to 0, "saves" to 0, "cmtCount" to 0, "reposts" to 0,
                      "ts"              to Timestamp.now(),
                  )).await()
-@@ -1550,6 +1565,7 @@ class FeedViewModel @Inject constructor(
+@@ -1550,6 +1569,7 @@ class FeedViewModel @Inject constructor(
                          linkUrl.isNotBlank()   -> "link"
                          else                   -> "text"
                      },
@@ -1217,10 +1476,10 @@ index 79b1ee4..5a4b56b 100644
  
                  // Mention edilen kullanıcılara bildirim gönder (yorumlardaki mention mantığıyla aynı desen)
 diff --git a/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt b/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
-index 558f314..0872f92 100644
+index 558f314..ecf6e38 100644
 --- a/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
 +++ b/app/src/main/java/com/heftreng/app/viewmodel/ProfileViewModel.kt
-@@ -409,6 +409,12 @@ class ProfileViewModel @Inject constructor(
+@@ -409,6 +409,14 @@ class ProfileViewModel @Inject constructor(
                          text          = postText,
                          imageURL      = imageURL,
                          ytVid         = fd["ytVid"]        as? String ?: "",
@@ -1230,10 +1489,12 @@ index 558f314..0872f92 100644
 +                        musicArtist     = fd["musicArtist"] as? String ?: "",
 +                        musicCover      = fd["musicCover"] as? String ?: "",
 +                        musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
++                        musicStartMs    = (fd["musicStartMs"] as? Number)?.toInt() ?: 0,
++                        musicDurMs      = (fd["musicDurMs"] as? Number)?.toInt() ?: 0,
                          badges        = badges,
                          quoteText     = quoteText,
                          bookName      = bookName,
-@@ -807,6 +813,12 @@ class ProfileViewModel @Inject constructor(
+@@ -807,6 +815,14 @@ class ProfileViewModel @Inject constructor(
                          category    = fd["category"]     as? String ?: "",
                          imageURL    = fd["imageURL"]    as? String ?: fd["imgUrl"] as? String ?: "",
                          ytVid       = fd["ytVid"]        as? String ?: "",
@@ -1243,10 +1504,12 @@ index 558f314..0872f92 100644
 +                        musicArtist     = fd["musicArtist"] as? String ?: "",
 +                        musicCover      = fd["musicCover"] as? String ?: "",
 +                        musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
++                        musicStartMs    = (fd["musicStartMs"] as? Number)?.toInt() ?: 0,
++                        musicDurMs      = (fd["musicDurMs"] as? Number)?.toInt() ?: 0,
                          badges      = badges,
                          quoteText   = quoteText,
                          bookName    = bookName,
-@@ -1308,6 +1320,12 @@ class ProfileViewModel @Inject constructor(
+@@ -1308,6 +1324,14 @@ class ProfileViewModel @Inject constructor(
                              category      = fd["category"] as? String ?: "",
                              imageURL      = fd["imgUrl"]   as? String ?: fd["imageURL"] as? String ?: "",
                              ytVid         = fd["ytVid"]     as? String ?: "",
@@ -1256,6 +1519,8 @@ index 558f314..0872f92 100644
 +                            musicArtist     = fd["musicArtist"] as? String ?: "",
 +                            musicCover      = fd["musicCover"] as? String ?: "",
 +                            musicPreviewUrl = fd["musicPreviewUrl"] as? String ?: "",
++                            musicStartMs    = (fd["musicStartMs"] as? Number)?.toInt() ?: 0,
++                            musicDurMs      = (fd["musicDurMs"] as? Number)?.toInt() ?: 0,
                              badges        = badges,
                              quoteText     = (quoteObj?.get("text")   as? String) ?: fd["quoteText"]  as? String ?: "",
                              bookName      = (quoteObj?.get("book")   as? String) ?: fd["bookName"]   as? String ?: "",

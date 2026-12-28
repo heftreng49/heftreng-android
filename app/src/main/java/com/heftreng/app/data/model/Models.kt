@@ -61,6 +61,8 @@ data class Post(
     val musicArtist     : String   = "",
     val musicCover      : String   = "",
     val musicPreviewUrl : String   = "",
+    val musicStartMs    : Int      = 0,   // kırpma: 30 sn içinde başlangıç (ms)
+    val musicDurMs      : Int      = 0,   // kırpma: süre (ms), 0 = sona kadar
     val badges        : List<String> = emptyList(),
     val repostTitle   : String     = "",
     val repostUrl     : String     = "",
