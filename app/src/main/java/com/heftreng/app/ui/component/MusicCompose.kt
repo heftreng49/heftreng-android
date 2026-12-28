@@ -432,8 +432,8 @@ fun MusicPickerSheet(
             }
 
             Text(
-                if (ku) "Pêşdîtin ji aliyê Apple Music û Deezer ve tên"
-                else    "Önizlemeler Apple Music ve Deezer tarafından sağlanır",
+                if (ku) "Pêşdîtin ji Apple Music û Deezer, stranên temam ji Audius tên"
+                else    "Önizlemeler Apple Music/Deezer, tam şarkılar Audius tarafından sağlanır",
                 color     = Muted,
                 fontSize  = 10.sp,
                 textAlign = TextAlign.Center,
@@ -457,7 +457,8 @@ private fun MusicTrimPanel(
 ) {
     val context = LocalContext.current
     val key     = "pick:trim"
-    val totalS  = MusicRepository.PREVIEW_MS / 1000f
+    val totalS  = track.totalMs / 1000f
+    val maxS    = if (track.isFull) MusicRepository.MAX_CLIP_MS / 1000f else totalS
     val minS    = MusicRepository.MIN_CLIP_MS / 1000f
 
     var range by remember {
@@ -473,7 +474,7 @@ private fun MusicTrimPanel(
     fun clip(): MusicTrack {
         val s = range.start.roundToInt() * 1000
         val e = range.endInclusive.roundToInt() * 1000
-        val full = s == 0 && e >= MusicRepository.PREVIEW_MS
+        val full = !track.isFull && s == 0 && e >= MusicRepository.PREVIEW_MS
         return track.copy(startMs = s, durationMs = if (full) 0 else e - s)
     }
 
@@ -554,6 +555,10 @@ private fun MusicTrimPanel(
                 if (en - st < minS) {
                     if (st != range.start) st = en - minS else en = st + minS
                 }
+                // En çok 30 sn (tam şarkılarda)
+                if (en - st > maxS) {
+                    if (st != range.start) st = en - maxS else en = st + maxS
+                }
                 range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
             },
             onValueChangeFinished = {
@@ -563,7 +568,7 @@ private fun MusicTrimPanel(
                 if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
             },
             valueRange = 0f..totalS,
-            steps      = (MusicRepository.PREVIEW_MS / 1000) - 1,   // 1 sn adımlar
+            steps      = if (track.totalMs <= 90_000) (track.totalMs / 1000) - 1 else 0,   // kısa: 1 sn adım, uzun: serbest
             colors     = SliderDefaults.colors(
                 thumbColor         = Primary,
                 activeTrackColor   = Primary,
@@ -572,8 +577,13 @@ private fun MusicTrimPanel(
         )
 
         Text(
-            if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
-            else    "Başlangıcı ve bitişi kaydır (en az 5 sn)",
+            if (track.isFull) {
+                if (ku) "Beşa 5–30 çirkeyî ji stranê hilbijêre"
+                else    "Şarkının herhangi bir yerinden 5–30 sn seç"
+            } else {
+                if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
+                else    "Başlangıcı ve bitişi kaydır (en az 5 sn)"
+            },
             color = Muted, fontSize = 11.sp,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
@@ -689,7 +699,10 @@ private fun MusicTrackRow(
                 overflow   = TextOverflow.Ellipsis,
             )
             Text(
-                track.artist,
+                track.artist + if (track.isFull) {
+                    "  ·  " + (if (ku) "Stranê temam" else "Tam şarkı") +
+                        " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
+                } else "",
                 color    = Muted,
                 fontSize = 12.sp,
                 maxLines = 1,
@@ -699,7 +712,11 @@ private fun MusicTrackRow(
 
         // Önizleme dinle
         IconButton(
-            onClick  = { MusicPlayerManager.toggle(context, track, instanceKey) },
+            onClick  = {
+                // Tam şarkıda listede yalnızca ilk 30 sn çalsın
+                val t = if (track.isFull) track.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS) else track
+                MusicPlayerManager.toggle(context, t, instanceKey)
+            },
             modifier = Modifier.size(40.dp),
         ) {
             if (play.loading) {

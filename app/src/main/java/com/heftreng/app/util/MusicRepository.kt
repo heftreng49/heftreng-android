@@ -32,12 +32,20 @@ data class MusicTrack(
     // Kırpma: 30 sn'lik önizleme içinden seçilen kısım. durationMs = 0 → başlangıçtan sona kadar.
     val startMs    : Int    = 0,
     val durationMs : Int    = 0,
+    // Parçanın toplam uzunluğu (kırpma arayüzü için; Firestore'a yazılmaz).
+    // Önizlemelerde 30 sn, Audius'ta tam şarkı süresi.
+    val totalMs    : Int    = MusicRepository.PREVIEW_MS,
 ) {
     /** Oynatıcıda "aynı parça" kimliği. */
     val key: String get() = "$provider:$trackId"
 
     /** Seçilen kısmın uzunluğu (ms). */
-    val playLengthMs: Int get() = if (durationMs > 0) durationMs else MusicRepository.PREVIEW_MS - startMs
+    val playLengthMs: Int get() =
+        if (durationMs > 0) durationMs
+        else minOf(totalMs, MusicRepository.PREVIEW_MS).coerceAtLeast(MusicRepository.MIN_CLIP_MS) - startMs
+
+    /** Tam şarkı sağlayıcısı mı (Audius)? Aksi halde 30 sn önizleme. */
+    val isFull: Boolean get() = provider == MusicRepository.PROVIDER_AUDIUS
 }
 
 /** Feed gönderisinden güvenli MusicTrack üretir; müzik yoksa/geçersizse null. */
@@ -53,6 +61,8 @@ fun Post.musicTrack(): MusicTrack? {
             previewUrl = musicPreviewUrl,
             startMs    = musicStartMs,
             durationMs = musicDurMs,
+            // Tam şarkı toplamı Firestore'da tutulmaz; kırpma sınırı bozulmasın diye türet
+            totalMs    = maxOf(MusicRepository.PREVIEW_MS, musicStartMs + maxOf(musicDurMs, MusicRepository.MAX_CLIP_MS)),
         )
     )
 }
@@ -63,6 +73,15 @@ object MusicRepository {
 
     const val PROVIDER_ITUNES = "itunes"
     const val PROVIDER_DEEZER = "deezer"
+    /** Tam uzunlukta şarkı yayını (bağımsız sanatçılar). */
+    const val PROVIDER_AUDIUS = "audius"
+    /** Gönderiye eklenecek klip en çok bu kadar olabilir. */
+    const val MAX_CLIP_MS = 30_000
+    private const val AUDIUS_APP = "HeftReng"
+    private val AUDIUS_ID_REGEX = Regex("[A-Za-z0-9]{1,20}")
+
+    fun audiusStreamUrl(id: String) =
+        "https://api.audius.co/v1/tracks/$id/stream?app_name=$AUDIUS_APP"
 
     /** Sağlayıcıların verdiği önizleme klibi ~30 sn'dir. */
     const val PREVIEW_MS  = 30_000
@@ -75,7 +94,7 @@ object MusicRepository {
     // Firestore'daki URL istemci tarafından yazıldığı için rastgele bir sunucuya
     // (IP sızıntısı / istenmeyen içerik) yönlenmesin diye yalnızca bu sağlayıcıların
     // CDN alan adlarına izin verilir.
-    private val TRUSTED_HOST_SUFFIXES = listOf(".mzstatic.com", ".apple.com", ".dzcdn.net", ".deezer.com")
+    private val TRUSTED_HOST_SUFFIXES = listOf(".mzstatic.com", ".apple.com", ".dzcdn.net", ".deezer.com", ".audius.co")
 
     fun isTrustedUrl(url: String): Boolean {
         if (url.isBlank()) return false
@@ -91,20 +110,38 @@ object MusicRepository {
 
     /** Alanları doğrular/kırpar; güvensiz URL'leri boşaltır. Geçersiz parçada null. */
     fun sanitize(t: MusicTrack): MusicTrack? {
-        if (t.provider != PROVIDER_ITUNES && t.provider != PROVIDER_DEEZER) return null
-        if (!ID_REGEX.matches(t.trackId)) return null
+        val audius = t.provider == PROVIDER_AUDIUS
+        if (!audius && t.provider != PROVIDER_ITUNES && t.provider != PROVIDER_DEEZER) return null
+        if (!(if (audius) AUDIUS_ID_REGEX else ID_REGEX).matches(t.trackId)) return null
         val title = t.title.trim().take(120)
         if (title.isBlank()) return null
-        // Kırpma değerleri istemciden geldiği için güvenli aralığa çek
-        val start = t.startMs.coerceIn(0, PREVIEW_MS - MIN_CLIP_MS)
-        val dur   = if (t.durationMs <= 0) 0 else t.durationMs.coerceIn(MIN_CLIP_MS, PREVIEW_MS - start)
+        val start: Int
+        val dur: Int
+        val total: Int
+        if (audius) {
+            // Tam şarkı: klip her zaman 5–30 sn, şarkının herhangi bir yerinde olabilir
+            total = t.totalMs.coerceIn(MIN_CLIP_MS, 6 * 60 * 60 * 1000)
+            start = t.startMs.coerceIn(0, (total - MIN_CLIP_MS).coerceAtLeast(0))
+            val d = if (t.durationMs <= 0) MAX_CLIP_MS else t.durationMs
+            dur   = d.coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)
+        } else {
+            total = PREVIEW_MS
+            // Kırpma değerleri istemciden geldiği için güvenli aralığa çek
+            start = t.startMs.coerceIn(0, PREVIEW_MS - MIN_CLIP_MS)
+            dur   = if (t.durationMs <= 0) 0 else t.durationMs.coerceIn(MIN_CLIP_MS, PREVIEW_MS - start)
+        }
         return t.copy(
             startMs    = start,
             durationMs = dur,
+            totalMs    = total,
             title      = title,
             artist     = t.artist.trim().take(120),
-            coverUrl   = t.coverUrl.takeIf { isTrustedUrl(it) } ?: "",
-            previewUrl = t.previewUrl.takeIf { isTrustedUrl(it) } ?: "",
+            coverUrl   = t.coverUrl.takeIf {
+                if (audius) it.startsWith("https://") && it.length < 400 else isTrustedUrl(it)
+            } ?: "",
+            // Audius akış adresi deterministik: kayıtlı değere güvenmeyip yeniden üret
+            previewUrl = if (audius) audiusStreamUrl(t.trackId)
+                         else t.previewUrl.takeIf { isTrustedUrl(it) } ?: "",
         )
     }
 
@@ -122,21 +159,24 @@ object MusicRepository {
         return coroutineScope {
             val itunes = async { safe { searchItunes(q) } }
             val deezer = async { safe { searchDeezer(q) } }
+            val audius = async { safe { searchAudius(q) } }
             val a = itunes.await()
             val b = deezer.await()
-            if (a == null && b == null) throw IOException("music search failed")
+            val c = audius.await()
+            if (a == null && b == null && c == null) throw IOException("music search failed")
 
             val first  = a.orEmpty()
             val second = b.orEmpty()
+            val third  = c.orEmpty()
             val out  = ArrayList<MusicTrack>()
             val seen = HashSet<String>()
-            for (i in 0 until maxOf(first.size, second.size)) {
-                for (t in listOfNotNull(first.getOrNull(i), second.getOrNull(i))) {
+            for (i in 0 until maxOf(first.size, second.size, third.size)) {
+                for (t in listOfNotNull(first.getOrNull(i), second.getOrNull(i), third.getOrNull(i))) {
                     val sig = normalize(t.title) + "|" + normalize(t.artist)
                     if (seen.add(sig)) out.add(t)
                 }
             }
-            out.take(40)
+            out.take(50)
         }
     }
 
@@ -199,6 +239,32 @@ object MusicRepository {
         return out
     }
 
+    private fun searchAudius(q: String): List<MusicTrack> {
+        val url = "https://api.audius.co/v1/tracks/search?query=${enc(q)}&limit=15&app_name=$AUDIUS_APP"
+        val arr = JSONObject(httpGet(url)).optJSONArray("data") ?: return emptyList()
+        val out = ArrayList<MusicTrack>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val id = o.optString("id")
+            if (id.isBlank() || o.optBoolean("is_streamable", true).not()) continue
+            val secs = o.optInt("duration", 0)
+            if (secs < MIN_CLIP_MS / 1000) continue
+            val art = o.optJSONObject("artwork")
+            val cover = art?.optString("480x480").orEmpty()
+                .ifBlank { art?.optString("150x150").orEmpty() }
+            val track = MusicTrack(
+                provider = PROVIDER_AUDIUS,
+                trackId  = id,
+                title    = o.optString("title"),
+                artist   = o.optJSONObject("user")?.optString("name").orEmpty(),
+                coverUrl = cover,
+                totalMs  = secs * 1000,
+            )
+            sanitize(track)?.let { out.add(it) }
+        }
+        return out
+    }
+
     // ── Önizleme URL'ini yenile ───────────────────────────────────────────────
 
     /**
@@ -215,6 +281,8 @@ object MusicRepository {
                 PROVIDER_DEEZER -> JSONObject(
                     httpGet("https://api.deezer.com/track/${track.trackId}")
                 ).optString("preview")
+
+                PROVIDER_AUDIUS -> audiusStreamUrl(track.trackId)
 
                 else -> null
             }
