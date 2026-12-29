@@ -8,4 +8,4 @@ bucket_name = "heftreng-sounds"
 
 [vars]
 FIREBASE_PROJECT = "bloggerheftreng"
-PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
+PUBLIC_BASE = "https://heftreng-sounds.heftreng.workers.dev"

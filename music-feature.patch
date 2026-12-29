@@ -2444,22 +2444,23 @@ index 0000000..bc51db5
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/SoundConfig.kt b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
 new file mode 100644
-index 0000000..a952dda
+index 0000000..d0ec8bc
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
-@@ -0,0 +1,19 @@
+@@ -0,0 +1,20 @@
 +package com.heftreng.app.util
 +
 +/**
 + * Cloudflare R2 ayarları. Worker'ı yayınlayınca iki adresi buraya yaz.
 + *
 + *  WORKER_URL  : yükleme/silme için Worker adresi, ör. "https://heftreng-sounds.hesabin.workers.dev"
-+ *  PUBLIC_BASE : R2 bucket'ın herkese açık adresi, ör. "https://pub-xxxxxxxx.r2.dev" ya da kendi alan adın
++ *  PUBLIC_BASE : dosyaların indirileceği adres. Worker kendisi sunduğu için WORKER_URL ile aynıdır
++ *                (r2.dev bazı ağlarda açılmıyor), ör. "https://pub-xxxxxxxx.r2.dev" ya da kendi alan adın
 + *                (sonunda / olmasın)
 + */
 +object SoundConfig {
 +    const val WORKER_URL  = "https://heftreng-sounds.heftreng.workers.dev"
-+    const val PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
++    const val PUBLIC_BASE = "https://heftreng-sounds.heftreng.workers.dev"
 +
 +    val isConfigured: Boolean get() = !WORKER_URL.contains("BURAYA") && !PUBLIC_BASE.contains("BURAYA")
 +
@@ -2910,10 +2911,10 @@ index e8e08b1..d95744a 100644
        allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
 diff --git a/r2-worker/src/index.js b/r2-worker/src/index.js
 new file mode 100644
-index 0000000..0eef1f5
+index 0000000..250243d
 --- /dev/null
 +++ b/r2-worker/src/index.js
-@@ -0,0 +1,92 @@
+@@ -0,0 +1,113 @@
 +// Heft Reng — ses yükleme Worker'ı (Cloudflare R2)
 +//
 +//  PUT    /sounds/{uid}/{id}.m4a   -> R2'ye yükler, {"url": "..."} döner
@@ -2977,6 +2978,27 @@ index 0000000..0eef1f5
 +    const key = decodeURIComponent(url.pathname.slice(1));
 +    const m = KEY_RE.exec(key);
 +    if (!m) return json({ error: "bad path" }, 404);
++    // Herkese açık okuma: ses dosyasını Range desteğiyle akıt (r2.dev'e gerek yok)
++    if (request.method === "GET" || request.method === "HEAD") {
++      const obj = await env.BUCKET.get(key, { range: request.headers });
++      if (!obj) return json({ error: "not found" }, 404);
++      const headers = new Headers();
++      obj.writeHttpMetadata(headers);
++      headers.set("etag", obj.httpEtag);
++      headers.set("accept-ranges", "bytes");
++      headers.set("access-control-allow-origin", "*");
++      let status = 200;
++      if (obj.range) {
++        const off = obj.range.offset ?? 0;
++        const len = obj.range.length ?? obj.size - off;
++        headers.set("content-range", "bytes " + off + "-" + (off + len - 1) + "/" + obj.size);
++        headers.set("content-length", String(len));
++        status = 206;
++      } else {
++        headers.set("content-length", String(obj.size));
++      }
++      return new Response(request.method === "HEAD" ? null : obj.body, { status, headers });
++    }
 +    if (request.method !== "PUT" && request.method !== "DELETE") return json({ error: "method" }, 405);
 +
 +    const auth = request.headers.get("authorization") || "";
@@ -3008,7 +3030,7 @@ index 0000000..0eef1f5
 +};
 diff --git a/r2-worker/wrangler.toml b/r2-worker/wrangler.toml
 new file mode 100644
-index 0000000..39caf86
+index 0000000..07bedd9
 --- /dev/null
 +++ b/r2-worker/wrangler.toml
 @@ -0,0 +1,11 @@
@@ -3022,7 +3044,7 @@ index 0000000..39caf86
 +
 +[vars]
 +FIREBASE_PROJECT = "bloggerheftreng"
-+PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
++PUBLIC_BASE = "https://heftreng-sounds.heftreng.workers.dev"
 diff --git a/storage.rules b/storage.rules
 index bbe56a8..49745ee 100644
 --- a/storage.rules

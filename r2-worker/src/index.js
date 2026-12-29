@@ -61,6 +61,27 @@ export default {
     const key = decodeURIComponent(url.pathname.slice(1));
     const m = KEY_RE.exec(key);
     if (!m) return json({ error: "bad path" }, 404);
+    // Herkese açık okuma: ses dosyasını Range desteğiyle akıt (r2.dev'e gerek yok)
+    if (request.method === "GET" || request.method === "HEAD") {
+      const obj = await env.BUCKET.get(key, { range: request.headers });
+      if (!obj) return json({ error: "not found" }, 404);
+      const headers = new Headers();
+      obj.writeHttpMetadata(headers);
+      headers.set("etag", obj.httpEtag);
+      headers.set("accept-ranges", "bytes");
+      headers.set("access-control-allow-origin", "*");
+      let status = 200;
+      if (obj.range) {
+        const off = obj.range.offset ?? 0;
+        const len = obj.range.length ?? obj.size - off;
+        headers.set("content-range", "bytes " + off + "-" + (off + len - 1) + "/" + obj.size);
+        headers.set("content-length", String(len));
+        status = 206;
+      } else {
+        headers.set("content-length", String(obj.size));
+      }
+      return new Response(request.method === "HEAD" ? null : obj.body, { status, headers });
+    }
     if (request.method !== "PUT" && request.method !== "DELETE") return json({ error: "method" }, 405);
 
     const auth = request.headers.get("authorization") || "";

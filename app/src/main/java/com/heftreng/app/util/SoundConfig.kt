@@ -4,12 +4,13 @@ package com.heftreng.app.util
  * Cloudflare R2 ayarları. Worker'ı yayınlayınca iki adresi buraya yaz.
  *
  *  WORKER_URL  : yükleme/silme için Worker adresi, ör. "https://heftreng-sounds.hesabin.workers.dev"
- *  PUBLIC_BASE : R2 bucket'ın herkese açık adresi, ör. "https://pub-xxxxxxxx.r2.dev" ya da kendi alan adın
+ *  PUBLIC_BASE : dosyaların indirileceği adres. Worker kendisi sunduğu için WORKER_URL ile aynıdır
+ *                (r2.dev bazı ağlarda açılmıyor), ör. "https://pub-xxxxxxxx.r2.dev" ya da kendi alan adın
  *                (sonunda / olmasın)
  */
 object SoundConfig {
     const val WORKER_URL  = "https://heftreng-sounds.heftreng.workers.dev"
-    const val PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
+    const val PUBLIC_BASE = "https://heftreng-sounds.heftreng.workers.dev"
 
     val isConfigured: Boolean get() = !WORKER_URL.contains("BURAYA") && !PUBLIC_BASE.contains("BURAYA")
 
