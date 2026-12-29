@@ -9,7 +9,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
-import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +22,7 @@ import kotlinx.coroutines.withContext
  *
  *  Firestore  sounds/{id}            : uid, authorName, title, titleLower, url, durationMs, sizeBytes, usageCount, createdAt
  *  Firestore  soundSaves/{uid_id}    : uid, soundId, createdAt
- *  Storage    sounds/{uid}/{file}    : ses dosyası (en fazla 20 MB)
+ *  Cloudflare R2  sounds/{uid}/{id}.m4a : kesilmiş+sıkıştırılmış ses (en fazla 5 MB), Worker üzerinden yüklenir
  */
 data class Sound(
     val id         : String,
@@ -56,7 +55,6 @@ object SoundRepository {
     const val MAX_BYTES     = 5L * 1024 * 1024
 
     private val db      get() = FirebaseFirestore.getInstance()
-    private val storage get() = FirebaseStorage.getInstance()
     private val scope   = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private fun com.google.firebase.firestore.DocumentSnapshot.toSound(): Sound? {
@@ -179,7 +177,7 @@ object SoundRepository {
         }
     }
 
-    /** Kesilmiş + sıkıştırılmış m4a dosyasını Storage'a yükler ve sounds/{id} belgesini yazar. */
+    /** Kesilmiş + sıkıştırılmış m4a dosyasını R2'ye (Worker üzerinden) yükler ve sounds/{id} belgesini yazar. */
     suspend fun uploadClip(
         file       : java.io.File,
         durationMs : Int,
@@ -187,23 +185,20 @@ object SoundRepository {
         authorName : String,
         onProgress : (Float) -> Unit,
     ): Sound = withContext(Dispatchers.IO) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: throw IllegalStateException("not signed in")
+        check(SoundConfig.isConfigured) { "R2 adresleri SoundConfig.kt içinde ayarlanmamış" }
+        val user = FirebaseAuth.getInstance().currentUser ?: throw IllegalStateException("not signed in")
+        val uid = user.uid
         require(file.length() in 1..MAX_BYTES) { "size" }
         require(durationMs in MIN_DURATION..MAX_DURATION) { "duration" }
         val cleanTitle = title.trim().take(100)
         require(cleanTitle.isNotBlank()) { "title" }
 
         val docRef = db.collection("sounds").document()
-        val ref = storage.reference.child("sounds/$uid/${docRef.id}.m4a")
-        val task = ref.putFile(
-            Uri.fromFile(file),
-            com.google.firebase.storage.StorageMetadata.Builder().setContentType("audio/mp4").build(),
-        )
-        task.addOnProgressListener { s ->
-            if (s.totalByteCount > 0) onProgress(s.bytesTransferred.toFloat() / s.totalByteCount)
-        }
-        task.await()
-        val url = ref.downloadUrl.await().toString()
+        val key    = "sounds/$uid/${docRef.id}.m4a"
+        val token  = user.getIdToken(false).await().token ?: throw IllegalStateException("no token")
+
+        val url = putToWorker(key, file, token, onProgress)
+        if (!MusicRepository.isTrustedUrl(url)) throw java.io.IOException("untrusted url from worker: $url")
 
         docRef.set(
             mapOf(
@@ -212,6 +207,7 @@ object SoundRepository {
                 "title"      to cleanTitle,
                 "titleLower" to cleanTitle.lowercase(),
                 "url"        to url,
+                "key"        to key,
                 "durationMs" to durationMs,
                 "sizeBytes"  to file.length(),
                 "usageCount" to 0L,
@@ -221,11 +217,58 @@ object SoundRepository {
         Sound(docRef.id, uid, authorName.trim(), cleanTitle, url, durationMs, 0L)
     }
 
-    /** Kendi sesini sil (Firestore + Storage). Gönderilerdeki kopya bozulmaz: oynatma hata verirse "oynatılamıyor" görünür. */
+    private fun putToWorker(key: String, file: java.io.File, token: String, onProgress: (Float) -> Unit): String {
+        val conn = java.net.URL("${SoundConfig.WORKER_URL}/$key").openConnection() as java.net.HttpURLConnection
+        try {
+            conn.requestMethod  = "PUT"
+            conn.doOutput       = true
+            conn.connectTimeout = 15_000
+            conn.readTimeout    = 60_000
+            conn.setRequestProperty("Authorization", "Bearer $token")
+            conn.setRequestProperty("Content-Type", "audio/mp4")
+            conn.setFixedLengthStreamingMode(file.length())
+            val total = file.length().toFloat()
+            var sent = 0L
+            conn.outputStream.use { out ->
+                file.inputStream().use { input ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        sent += n
+                        onProgress(sent / total)
+                    }
+                }
+            }
+            val code = conn.responseCode
+            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw java.io.IOException("Worker HTTP $code: ${body.take(200)}")
+            return org.json.JSONObject(body).getString("url")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Kendi sesini sil (Firestore + R2). Gönderilerdeki kopya bozulmaz: oynatma hata verirse "oynatılamıyor" görünür. */
     suspend fun delete(sound: Sound) = withContext(Dispatchers.IO) {
+        val snap = db.collection("sounds").document(sound.id).get().await()
+        val key  = snap.getString("key").orEmpty()
         db.collection("sounds").document(sound.id).delete().await()
-        try { storage.getReferenceFromUrl(sound.url).delete().await() } catch (e: Exception) {
-            Log.w(TAG, "storage delete failed: ${e.message}")
+        if (key.startsWith("sounds/") && SoundConfig.isConfigured) {
+            try {
+                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
+                val conn = java.net.URL("${SoundConfig.WORKER_URL}/$key").openConnection() as java.net.HttpURLConnection
+                try {
+                    conn.requestMethod = "DELETE"
+                    conn.connectTimeout = 15_000; conn.readTimeout = 20_000
+                    conn.setRequestProperty("Authorization", "Bearer $token")
+                    conn.responseCode
+                } finally { conn.disconnect() }
+            } catch (e: Exception) {
+                Log.w(TAG, "r2 delete failed: ${e.message}")
+            }
         }
     }
 }

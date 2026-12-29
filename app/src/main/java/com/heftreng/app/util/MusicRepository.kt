@@ -106,6 +106,7 @@ object MusicRepository {
             val host = u.host?.lowercase() ?: return false
             u.scheme?.equals("https", ignoreCase = true) == true &&
                 (host == "firebasestorage.googleapis.com" || host.endsWith(".firebasestorage.app") ||
+                    (SoundConfig.isConfigured && host == SoundConfig.publicHost) ||
                     TRUSTED_HOST_SUFFIXES.any { host.endsWith(it) })
         } catch (_: Exception) {
             false

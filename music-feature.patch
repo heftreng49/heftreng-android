@@ -22,10 +22,10 @@ index 5180d14..bb4b731 100644
      val repostUrl     : String     = "",
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 new file mode 100644
-index 0000000..1d71786
+index 0000000..28687b5
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
-@@ -0,0 +1,790 @@
+@@ -0,0 +1,775 @@
 +package com.heftreng.app.ui.component
 +
 +import androidx.compose.foundation.background
@@ -607,34 +607,19 @@ index 0000000..1d71786
 +            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
 +        )
 +
-+        RangeSlider(
-+            value         = range,
-+            onValueChange = { r ->
-+                var st = r.start
-+                var en = r.endInclusive
-+                // En az 5 sn: hangi uç sürükleniyorsa diğerini değil, onu geri çek
-+                if (en - st < minS) {
-+                    if (st != range.start) st = en - minS else en = st + minS
-+                }
-+                // En çok 30 sn (tam şarkılarda)
-+                if (en - st > maxS) {
-+                    if (st != range.start) st = en - maxS else en = st + maxS
-+                }
-+                range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
-+            },
-+            onValueChangeFinished = {
++        ClipWindowPicker(
++            range      = range,
++            totalS     = totalS,
++            lengths    = listOf(5, 10, 15, 20, 30).filter { it <= maxS + 0.01f },
++            seed       = track.key.hashCode(),
++            ku         = ku,
++            onChange   = { range = it },
++            onFinished = {
 +                // Aralık değişti → eski klip geçersiz; çalıyorsa yeni kısımla baştan başlat
 +                val wasActive = play.isPlaying || play.loading
 +                MusicPlayerManager.stopIfKey(key)
 +                if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
 +            },
-+            valueRange = 0f..totalS,
-+            steps      = if (track.totalMs <= 90_000) (track.totalMs / 1000) - 1 else 0,   // kısa: 1 sn adım, uzun: serbest
-+            colors     = SliderDefaults.colors(
-+                thumbColor         = Primary,
-+                activeTrackColor   = Primary,
-+                inactiveTrackColor = Divider,
-+            ),
 +        )
 +
 +        ClipNudgeRow(range, totalS, minS, maxS, ku) { r ->
@@ -818,13 +803,14 @@ index 0000000..1d71786
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 new file mode 100644
-index 0000000..0a85ccf
+index 0000000..ec63557
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
-@@ -0,0 +1,594 @@
+@@ -0,0 +1,694 @@
 +package com.heftreng.app.ui.component
 +
 +import android.net.Uri
++import androidx.compose.ui.input.pointer.pointerInput
 +import java.io.File
 +import kotlin.math.roundToInt
 +import androidx.compose.foundation.rememberScrollState
@@ -1201,6 +1187,105 @@ index 0000000..0a85ccf
 +    }
 +}
 +
++/**
++ * Instagram tarzı kısım seçici: sabit uzunlukta bir pencere şarkının üzerinde kaydırılır
++ * (sürükle ya da dokun). Altta süre seçenekleri (15 sn, 30 sn…) pencereyi büyütür/küçültür.
++ * Çubuklar süslemedir (gerçek dalga biçimi değil), şarkı kimliğinden üretilir.
++ */
++@Composable
++internal fun ClipWindowPicker(
++    range      : ClosedFloatingPointRange<Float>,
++    totalS     : Float,
++    lengths    : List<Int>,
++    seed       : Int,
++    ku         : Boolean,
++    enabled    : Boolean = true,
++    onChange   : (ClosedFloatingPointRange<Float>) -> Unit,
++    onFinished : () -> Unit,
++) {
++    val cur by androidx.compose.runtime.rememberUpdatedState(range)
++    val primary = Primary
++    val dim = Muted.copy(alpha = 0.45f)
++    val bars = remember(seed) {
++        FloatArray(96) { i ->
++            val a = kotlin.math.abs(kotlin.math.sin(i * 0.37 + seed % 97))
++            val b = kotlin.math.abs(kotlin.math.cos(i * 0.11 + (seed % 53) * 0.7))
++            (0.22 + 0.78 * a * (0.55 + 0.45 * b)).toFloat().coerceIn(0.15f, 1f)
++        }
++    }
++    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
++        androidx.compose.foundation.Canvas(
++            modifier = Modifier
++                .fillMaxWidth()
++                .height(76.dp)
++                .clip(RoundedCornerShape(14.dp))
++                .background(com.heftreng.app.ui.theme.SurfaceVar)
++                .pointerInput(totalS, enabled) {
++                    if (!enabled) return@pointerInput
++                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
++                        change.consume()
++                        val l = cur.endInclusive - cur.start
++                        val st = (cur.start + dx / size.width * totalS).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
++                        onChange(st..(st + l))
++                    }
++                }
++                .pointerInput(totalS, enabled) {
++                    if (!enabled) return@pointerInput
++                    androidx.compose.foundation.gestures.detectTapGestures { off ->
++                        val l = cur.endInclusive - cur.start
++                        val st = (off.x / size.width * totalS - l / 2).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
++                        onChange(st..(st + l))
++                        onFinished()
++                    }
++                },
++        ) {
++            val w = size.width; val h = size.height; val n = bars.size; val bw = w / n
++            val x0 = cur.start / totalS * w
++            val x1 = cur.endInclusive / totalS * w
++            for (i in 0 until n) {
++                val bh = bars[i] * h * 0.7f
++                val cx = i * bw + bw / 2
++                drawRoundRect(
++                    color        = if (cx in x0..x1) primary else dim,
++                    topLeft      = androidx.compose.ui.geometry.Offset(i * bw + bw * 0.2f, (h - bh) / 2),
++                    size         = androidx.compose.ui.geometry.Size(bw * 0.6f, bh),
++                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw * 0.3f),
++                )
++            }
++            drawRoundRect(
++                color        = primary,
++                topLeft      = androidx.compose.ui.geometry.Offset(x0, 2f),
++                size         = androidx.compose.ui.geometry.Size((x1 - x0).coerceAtLeast(4f), h - 4f),
++                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f),
++                style        = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f),
++            )
++        }
++        val len = range.endInclusive - range.start
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
++        ) {
++            lengths.filter { it <= totalS + 0.01f }.forEach { l ->
++                val sel = kotlin.math.abs(len - l) < 0.5f
++                Text(
++                    "$l " + if (ku) "ç" else "sn",
++                    color = if (sel) androidx.compose.ui.graphics.Color.White else Muted,
++                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
++                    modifier = Modifier
++                        .clip(RoundedCornerShape(20.dp))
++                        .background(if (sel) Primary else com.heftreng.app.ui.theme.SurfaceVar)
++                        .clickable(enabled = enabled) {
++                            val st = range.start.coerceAtMost((totalS - l).coerceAtLeast(0f))
++                            onChange(st..(st + l))
++                            onFinished()
++                        }
++                        .padding(horizontal = 14.dp, vertical = 7.dp),
++                )
++            }
++        }
++    }
++}
++
 +@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 +@Composable
 +private fun NewSoundDialog(
@@ -1297,20 +1382,15 @@ index 0000000..0a85ccf
 +                        color = Primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
 +                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
 +                    )
-+                    androidx.compose.material3.RangeSlider(
-+                        value         = range,
-+                        enabled       = !uploading,
-+                        onValueChange = { r ->
-+                            var st = r.start; var en = r.endInclusive
-+                            if (en - st < minS) { if (st != range.start) st = en - minS else en = st + minS }
-+                            if (en - st > maxS) { if (st != range.start) st = en - maxS else en = st + maxS }
-+                            range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
-+                        },
-+                        onValueChangeFinished = { restartIfPlaying(a) },
-+                        valueRange = 0f..totalS,
-+                        colors = androidx.compose.material3.SliderDefaults.colors(
-+                            thumbColor = Primary, activeTrackColor = Primary, inactiveTrackColor = Divider,
-+                        ),
++                    ClipWindowPicker(
++                        range      = range,
++                        totalS     = totalS,
++                        lengths    = listOf(10, 15, 30, 60),
++                        seed       = a.name.hashCode(),
++                        ku         = ku,
++                        enabled    = !uploading,
++                        onChange   = { range = it },
++                        onFinished = { restartIfPlaying(a) },
 +                    )
 +                    ClipNudgeRow(range, totalS, minS, maxS, ku) { range = it; restartIfPlaying(a) }
 +                    TextButton(
@@ -1372,10 +1452,12 @@ index 0000000..0a85ccf
 +                    uploading = true; error = null
 +                    val s = startMs(); val e = endMs()
 +                    scope.launch {
++                        var stage = "clip"
 +                        val tmp = File(context.cacheDir, "snd_${System.currentTimeMillis()}.m4a")
 +                        try {
 +                            phase = if (ku) "Tê kêmkirin…" else "Kesiliyor ve sıkıştırılıyor…"
 +                            AudioClipper.clip(context, a.uri, s, e, tmp) { progress = it * 0.5f }
++                            stage = "upload"
 +                            phase = if (ku) "Tê barkirin…" else "Yükleniyor…"
 +                            val me = FirebaseAuth.getInstance().currentUser
 +                            SoundRepository.uploadClip(
@@ -1390,8 +1472,11 @@ index 0000000..0a85ccf
 +                        } catch (ex: Exception) {
 +                            tmp.delete()
 +                            uploading = false
-+                            error = if (ku) "Neçê. Pelgeyek din biceribîne an dîsa bike."
-+                                    else "İşlem başarısız. Başka bir dosya dene veya tekrar dene."
++                            android.util.Log.e("SoundUpload", "stage=$stage", ex)
++                            val reason = (ex.cause?.message ?: ex.message).orEmpty().take(140)
++                            error = (if (stage == "clip")
++                                        (if (ku) "Birîn/kêmkirin têk çû: " else "Kesme/sıkıştırma başarısız: ")
++                                    else (if (ku) "Barkirin têk çû: " else "Yükleme başarısız: ")) + reason
 +                        }
 +                    }
 +                },
@@ -2022,10 +2107,10 @@ index 0000000..3438c12
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 new file mode 100644
-index 0000000..98bf82a
+index 0000000..bc51db5
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
-@@ -0,0 +1,328 @@
+@@ -0,0 +1,329 @@
 +package com.heftreng.app.util
 +
 +import android.util.Log
@@ -2134,6 +2219,7 @@ index 0000000..98bf82a
 +            val host = u.host?.lowercase() ?: return false
 +            u.scheme?.equals("https", ignoreCase = true) == true &&
 +                (host == "firebasestorage.googleapis.com" || host.endsWith(".firebasestorage.app") ||
++                    (SoundConfig.isConfigured && host == SoundConfig.publicHost) ||
 +                    TRUSTED_HOST_SUFFIXES.any { host.endsWith(it) })
 +        } catch (_: Exception) {
 +            false
@@ -2354,12 +2440,37 @@ index 0000000..98bf82a
 +        }
 +    }
 +}
+diff --git a/app/src/main/java/com/heftreng/app/util/SoundConfig.kt b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
+new file mode 100644
+index 0000000..bbd033b
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
+@@ -0,0 +1,19 @@
++package com.heftreng.app.util
++
++/**
++ * Cloudflare R2 ayarları. Worker'ı yayınlayınca iki adresi buraya yaz.
++ *
++ *  WORKER_URL  : yükleme/silme için Worker adresi, ör. "https://heftreng-sounds.hesabin.workers.dev"
++ *  PUBLIC_BASE : R2 bucket'ın herkese açık adresi, ör. "https://pub-xxxxxxxx.r2.dev" ya da kendi alan adın
++ *                (sonunda / olmasın)
++ */
++object SoundConfig {
++    const val WORKER_URL  = "https://BURAYA-WORKER-ADRESI.workers.dev"
++    const val PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"
++
++    val isConfigured: Boolean get() = !WORKER_URL.contains("BURAYA") && !PUBLIC_BASE.contains("BURAYA")
++
++    val publicHost: String? by lazy {
++        try { java.net.URI(PUBLIC_BASE).host?.lowercase() } catch (_: Exception) { null }
++    }
++}
 diff --git a/app/src/main/java/com/heftreng/app/util/SoundRepository.kt b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
 new file mode 100644
-index 0000000..d49f9a8
+index 0000000..bcb53ca
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
-@@ -0,0 +1,231 @@
+@@ -0,0 +1,274 @@
 +package com.heftreng.app.util
 +
 +import android.content.Context
@@ -2371,7 +2482,6 @@ index 0000000..d49f9a8
 +import com.google.firebase.firestore.FieldValue
 +import com.google.firebase.firestore.FirebaseFirestore
 +import com.google.firebase.firestore.Query
-+import com.google.firebase.storage.FirebaseStorage
 +import kotlinx.coroutines.CancellationException
 +import kotlinx.coroutines.CoroutineScope
 +import kotlinx.coroutines.Dispatchers
@@ -2385,7 +2495,7 @@ index 0000000..d49f9a8
 + *
 + *  Firestore  sounds/{id}            : uid, authorName, title, titleLower, url, durationMs, sizeBytes, usageCount, createdAt
 + *  Firestore  soundSaves/{uid_id}    : uid, soundId, createdAt
-+ *  Storage    sounds/{uid}/{file}    : ses dosyası (en fazla 20 MB)
++ *  Cloudflare R2  sounds/{uid}/{id}.m4a : kesilmiş+sıkıştırılmış ses (en fazla 5 MB), Worker üzerinden yüklenir
 + */
 +data class Sound(
 +    val id         : String,
@@ -2418,7 +2528,6 @@ index 0000000..d49f9a8
 +    const val MAX_BYTES     = 5L * 1024 * 1024
 +
 +    private val db      get() = FirebaseFirestore.getInstance()
-+    private val storage get() = FirebaseStorage.getInstance()
 +    private val scope   = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 +
 +    private fun com.google.firebase.firestore.DocumentSnapshot.toSound(): Sound? {
@@ -2541,7 +2650,7 @@ index 0000000..d49f9a8
 +        }
 +    }
 +
-+    /** Kesilmiş + sıkıştırılmış m4a dosyasını Storage'a yükler ve sounds/{id} belgesini yazar. */
++    /** Kesilmiş + sıkıştırılmış m4a dosyasını R2'ye (Worker üzerinden) yükler ve sounds/{id} belgesini yazar. */
 +    suspend fun uploadClip(
 +        file       : java.io.File,
 +        durationMs : Int,
@@ -2549,23 +2658,20 @@ index 0000000..d49f9a8
 +        authorName : String,
 +        onProgress : (Float) -> Unit,
 +    ): Sound = withContext(Dispatchers.IO) {
-+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: throw IllegalStateException("not signed in")
++        check(SoundConfig.isConfigured) { "R2 adresleri SoundConfig.kt içinde ayarlanmamış" }
++        val user = FirebaseAuth.getInstance().currentUser ?: throw IllegalStateException("not signed in")
++        val uid = user.uid
 +        require(file.length() in 1..MAX_BYTES) { "size" }
 +        require(durationMs in MIN_DURATION..MAX_DURATION) { "duration" }
 +        val cleanTitle = title.trim().take(100)
 +        require(cleanTitle.isNotBlank()) { "title" }
 +
 +        val docRef = db.collection("sounds").document()
-+        val ref = storage.reference.child("sounds/$uid/${docRef.id}.m4a")
-+        val task = ref.putFile(
-+            Uri.fromFile(file),
-+            com.google.firebase.storage.StorageMetadata.Builder().setContentType("audio/mp4").build(),
-+        )
-+        task.addOnProgressListener { s ->
-+            if (s.totalByteCount > 0) onProgress(s.bytesTransferred.toFloat() / s.totalByteCount)
-+        }
-+        task.await()
-+        val url = ref.downloadUrl.await().toString()
++        val key    = "sounds/$uid/${docRef.id}.m4a"
++        val token  = user.getIdToken(false).await().token ?: throw IllegalStateException("no token")
++
++        val url = putToWorker(key, file, token, onProgress)
++        if (!MusicRepository.isTrustedUrl(url)) throw java.io.IOException("untrusted url from worker: $url")
 +
 +        docRef.set(
 +            mapOf(
@@ -2574,6 +2680,7 @@ index 0000000..d49f9a8
 +                "title"      to cleanTitle,
 +                "titleLower" to cleanTitle.lowercase(),
 +                "url"        to url,
++                "key"        to key,
 +                "durationMs" to durationMs,
 +                "sizeBytes"  to file.length(),
 +                "usageCount" to 0L,
@@ -2583,11 +2690,58 @@ index 0000000..d49f9a8
 +        Sound(docRef.id, uid, authorName.trim(), cleanTitle, url, durationMs, 0L)
 +    }
 +
-+    /** Kendi sesini sil (Firestore + Storage). Gönderilerdeki kopya bozulmaz: oynatma hata verirse "oynatılamıyor" görünür. */
++    private fun putToWorker(key: String, file: java.io.File, token: String, onProgress: (Float) -> Unit): String {
++        val conn = java.net.URL("${SoundConfig.WORKER_URL}/$key").openConnection() as java.net.HttpURLConnection
++        try {
++            conn.requestMethod  = "PUT"
++            conn.doOutput       = true
++            conn.connectTimeout = 15_000
++            conn.readTimeout    = 60_000
++            conn.setRequestProperty("Authorization", "Bearer $token")
++            conn.setRequestProperty("Content-Type", "audio/mp4")
++            conn.setFixedLengthStreamingMode(file.length())
++            val total = file.length().toFloat()
++            var sent = 0L
++            conn.outputStream.use { out ->
++                file.inputStream().use { input ->
++                    val buf = ByteArray(32 * 1024)
++                    while (true) {
++                        val n = input.read(buf)
++                        if (n < 0) break
++                        out.write(buf, 0, n)
++                        sent += n
++                        onProgress(sent / total)
++                    }
++                }
++            }
++            val code = conn.responseCode
++            val body = (if (code in 200..299) conn.inputStream else conn.errorStream)
++                ?.bufferedReader()?.use { it.readText() }.orEmpty()
++            if (code !in 200..299) throw java.io.IOException("Worker HTTP $code: ${body.take(200)}")
++            return org.json.JSONObject(body).getString("url")
++        } finally {
++            conn.disconnect()
++        }
++    }
++
++    /** Kendi sesini sil (Firestore + R2). Gönderilerdeki kopya bozulmaz: oynatma hata verirse "oynatılamıyor" görünür. */
 +    suspend fun delete(sound: Sound) = withContext(Dispatchers.IO) {
++        val snap = db.collection("sounds").document(sound.id).get().await()
++        val key  = snap.getString("key").orEmpty()
 +        db.collection("sounds").document(sound.id).delete().await()
-+        try { storage.getReferenceFromUrl(sound.url).delete().await() } catch (e: Exception) {
-+            Log.w(TAG, "storage delete failed: ${e.message}")
++        if (key.startsWith("sounds/") && SoundConfig.isConfigured) {
++            try {
++                val token = FirebaseAuth.getInstance().currentUser?.getIdToken(false)?.await()?.token
++                val conn = java.net.URL("${SoundConfig.WORKER_URL}/$key").openConnection() as java.net.HttpURLConnection
++                try {
++                    conn.requestMethod = "DELETE"
++                    conn.connectTimeout = 15_000; conn.readTimeout = 20_000
++                    conn.setRequestProperty("Authorization", "Bearer $token")
++                    conn.responseCode
++                } finally { conn.disconnect() }
++            } catch (e: Exception) {
++                Log.w(TAG, "r2 delete failed: ${e.message}")
++            }
 +        }
 +    }
 +}
@@ -2752,6 +2906,121 @@ index e8e08b1..d95744a 100644
      match /feedSaves/{saveId} {
        allow read:   if isAuth();
        allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
+diff --git a/r2-worker/src/index.js b/r2-worker/src/index.js
+new file mode 100644
+index 0000000..0eef1f5
+--- /dev/null
++++ b/r2-worker/src/index.js
+@@ -0,0 +1,92 @@
++// Heft Reng — ses yükleme Worker'ı (Cloudflare R2)
++//
++//  PUT    /sounds/{uid}/{id}.m4a   -> R2'ye yükler, {"url": "..."} döner
++//  DELETE /sounds/{uid}/{id}.m4a   -> siler
++//
++// Kimlik: "Authorization: Bearer <Firebase ID token>". Token imzası Google'ın açık anahtarlarıyla doğrulanır,
++// path'teki {uid} token'daki kullanıcıyla aynı olmak zorundadır.
++//
++// Gerekli ayarlar (wrangler.toml veya panel):
++//   R2 binding        : BUCKET
++//   FIREBASE_PROJECT  : Firebase proje kimliği (ör. heftreng-xxxx)
++//   PUBLIC_BASE       : R2 herkese açık adres (ör. https://pub-xxxx.r2.dev), sonunda / olmadan
++
++const MAX_BYTES = 5 * 1024 * 1024;
++const KEY_RE = /^sounds\/([A-Za-z0-9]{10,40})\/([A-Za-z0-9]{10,40})\.m4a$/;
++const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
++
++const json = (obj, status = 200) =>
++  new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
++
++function b64urlToBytes(s) {
++  s = s.replace(/-/g, "+").replace(/_/g, "/");
++  while (s.length % 4) s += "=";
++  const bin = atob(s);
++  const out = new Uint8Array(bin.length);
++  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
++  return out;
++}
++const b64urlToJson = (s) => JSON.parse(new TextDecoder().decode(b64urlToBytes(s)));
++
++async function verifyFirebaseToken(token, projectId) {
++  const parts = token.split(".");
++  if (parts.length !== 3) throw new Error("bad token");
++  const header = b64urlToJson(parts[0]);
++  const payload = b64urlToJson(parts[1]);
++  if (header.alg !== "RS256") throw new Error("bad alg");
++
++  const jwksRes = await fetch(JWKS_URL, { cf: { cacheTtl: 3600, cacheEverything: true } });
++  const jwks = await jwksRes.json();
++  const jwk = jwks.keys.find((k) => k.kid === header.kid);
++  if (!jwk) throw new Error("unknown kid");
++
++  const key = await crypto.subtle.importKey(
++    "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
++  const ok = await crypto.subtle.verify(
++    "RSASSA-PKCS1-v1_5", key, b64urlToBytes(parts[2]),
++    new TextEncoder().encode(parts[0] + "." + parts[1]));
++  if (!ok) throw new Error("bad signature");
++
++  const now = Math.floor(Date.now() / 1000);
++  if (payload.aud !== projectId) throw new Error("bad aud");
++  if (payload.iss !== "https://securetoken.google.com/" + projectId) throw new Error("bad iss");
++  if (!payload.exp || payload.exp < now) throw new Error("expired");
++  if (!payload.sub) throw new Error("no sub");
++  return payload.sub; // uid
++}
++
++export default {
++  async fetch(request, env) {
++    const url = new URL(request.url);
++    const key = decodeURIComponent(url.pathname.slice(1));
++    const m = KEY_RE.exec(key);
++    if (!m) return json({ error: "bad path" }, 404);
++    if (request.method !== "PUT" && request.method !== "DELETE") return json({ error: "method" }, 405);
++
++    const auth = request.headers.get("authorization") || "";
++    if (!auth.startsWith("Bearer ")) return json({ error: "no auth" }, 401);
++
++    let uid;
++    try {
++      uid = await verifyFirebaseToken(auth.slice(7), env.FIREBASE_PROJECT);
++    } catch (e) {
++      return json({ error: "auth: " + e.message }, 401);
++    }
++    if (uid !== m[1]) return json({ error: "uid mismatch" }, 403);
++
++    if (request.method === "DELETE") {
++      await env.BUCKET.delete(key);
++      return json({ ok: true });
++    }
++
++    const len = parseInt(request.headers.get("content-length") || "0", 10);
++    if (!len || len > MAX_BYTES) return json({ error: "size" }, 413);
++    const ct = request.headers.get("content-type") || "";
++    if (!ct.startsWith("audio/")) return json({ error: "type" }, 415);
++
++    await env.BUCKET.put(key, request.body, {
++      httpMetadata: { contentType: "audio/mp4", cacheControl: "public, max-age=31536000, immutable" },
++    });
++    return json({ url: env.PUBLIC_BASE.replace(/\/$/, "") + "/" + key });
++  },
++};
+diff --git a/r2-worker/wrangler.toml b/r2-worker/wrangler.toml
+new file mode 100644
+index 0000000..54dbb42
+--- /dev/null
++++ b/r2-worker/wrangler.toml
+@@ -0,0 +1,11 @@
++name = "heftreng-sounds"
++main = "src/index.js"
++compatibility_date = "2025-01-01"
++
++[[r2_buckets]]
++binding = "BUCKET"
++bucket_name = "BURAYA-BUCKET-ADI"
++
++[vars]
++FIREBASE_PROJECT = "BURAYA-FIREBASE-PROJE-KIMLIGI"
++PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"
 diff --git a/storage.rules b/storage.rules
 index bbe56a8..49745ee 100644
 --- a/storage.rules

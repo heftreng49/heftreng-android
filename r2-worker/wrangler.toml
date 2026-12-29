@@ -1,0 +1,11 @@
+name = "heftreng-sounds"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "BURAYA-BUCKET-ADI"
+
+[vars]
+FIREBASE_PROJECT = "BURAYA-FIREBASE-PROJE-KIMLIGI"
+PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"

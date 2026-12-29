@@ -579,34 +579,19 @@ private fun MusicTrimPanel(
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
 
-        RangeSlider(
-            value         = range,
-            onValueChange = { r ->
-                var st = r.start
-                var en = r.endInclusive
-                // En az 5 sn: hangi uç sürükleniyorsa diğerini değil, onu geri çek
-                if (en - st < minS) {
-                    if (st != range.start) st = en - minS else en = st + minS
-                }
-                // En çok 30 sn (tam şarkılarda)
-                if (en - st > maxS) {
-                    if (st != range.start) st = en - maxS else en = st + maxS
-                }
-                range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
-            },
-            onValueChangeFinished = {
+        ClipWindowPicker(
+            range      = range,
+            totalS     = totalS,
+            lengths    = listOf(5, 10, 15, 20, 30).filter { it <= maxS + 0.01f },
+            seed       = track.key.hashCode(),
+            ku         = ku,
+            onChange   = { range = it },
+            onFinished = {
                 // Aralık değişti → eski klip geçersiz; çalıyorsa yeni kısımla baştan başlat
                 val wasActive = play.isPlaying || play.loading
                 MusicPlayerManager.stopIfKey(key)
                 if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
             },
-            valueRange = 0f..totalS,
-            steps      = if (track.totalMs <= 90_000) (track.totalMs / 1000) - 1 else 0,   // kısa: 1 sn adım, uzun: serbest
-            colors     = SliderDefaults.colors(
-                thumbColor         = Primary,
-                activeTrackColor   = Primary,
-                inactiveTrackColor = Divider,
-            ),
         )
 
         ClipNudgeRow(range, totalS, minS, maxS, ku) { r ->

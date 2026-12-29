@@ -1,6 +1,7 @@
 package com.heftreng.app.ui.component
 
 import android.net.Uri
+import androidx.compose.ui.input.pointer.pointerInput
 import java.io.File
 import kotlin.math.roundToInt
 import androidx.compose.foundation.rememberScrollState
@@ -377,6 +378,105 @@ internal fun ClipNudgeRow(
     }
 }
 
+/**
+ * Instagram tarzı kısım seçici: sabit uzunlukta bir pencere şarkının üzerinde kaydırılır
+ * (sürükle ya da dokun). Altta süre seçenekleri (15 sn, 30 sn…) pencereyi büyütür/küçültür.
+ * Çubuklar süslemedir (gerçek dalga biçimi değil), şarkı kimliğinden üretilir.
+ */
+@Composable
+internal fun ClipWindowPicker(
+    range      : ClosedFloatingPointRange<Float>,
+    totalS     : Float,
+    lengths    : List<Int>,
+    seed       : Int,
+    ku         : Boolean,
+    enabled    : Boolean = true,
+    onChange   : (ClosedFloatingPointRange<Float>) -> Unit,
+    onFinished : () -> Unit,
+) {
+    val cur by androidx.compose.runtime.rememberUpdatedState(range)
+    val primary = Primary
+    val dim = Muted.copy(alpha = 0.45f)
+    val bars = remember(seed) {
+        FloatArray(96) { i ->
+            val a = kotlin.math.abs(kotlin.math.sin(i * 0.37 + seed % 97))
+            val b = kotlin.math.abs(kotlin.math.cos(i * 0.11 + (seed % 53) * 0.7))
+            (0.22 + 0.78 * a * (0.55 + 0.45 * b)).toFloat().coerceIn(0.15f, 1f)
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(76.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(com.heftreng.app.ui.theme.SurfaceVar)
+                .pointerInput(totalS, enabled) {
+                    if (!enabled) return@pointerInput
+                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
+                        change.consume()
+                        val l = cur.endInclusive - cur.start
+                        val st = (cur.start + dx / size.width * totalS).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
+                        onChange(st..(st + l))
+                    }
+                }
+                .pointerInput(totalS, enabled) {
+                    if (!enabled) return@pointerInput
+                    androidx.compose.foundation.gestures.detectTapGestures { off ->
+                        val l = cur.endInclusive - cur.start
+                        val st = (off.x / size.width * totalS - l / 2).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
+                        onChange(st..(st + l))
+                        onFinished()
+                    }
+                },
+        ) {
+            val w = size.width; val h = size.height; val n = bars.size; val bw = w / n
+            val x0 = cur.start / totalS * w
+            val x1 = cur.endInclusive / totalS * w
+            for (i in 0 until n) {
+                val bh = bars[i] * h * 0.7f
+                val cx = i * bw + bw / 2
+                drawRoundRect(
+                    color        = if (cx in x0..x1) primary else dim,
+                    topLeft      = androidx.compose.ui.geometry.Offset(i * bw + bw * 0.2f, (h - bh) / 2),
+                    size         = androidx.compose.ui.geometry.Size(bw * 0.6f, bh),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(bw * 0.3f),
+                )
+            }
+            drawRoundRect(
+                color        = primary,
+                topLeft      = androidx.compose.ui.geometry.Offset(x0, 2f),
+                size         = androidx.compose.ui.geometry.Size((x1 - x0).coerceAtLeast(4f), h - 4f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(14f),
+                style        = androidx.compose.ui.graphics.drawscope.Stroke(width = 5f),
+            )
+        }
+        val len = range.endInclusive - range.start
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            lengths.filter { it <= totalS + 0.01f }.forEach { l ->
+                val sel = kotlin.math.abs(len - l) < 0.5f
+                Text(
+                    "$l " + if (ku) "ç" else "sn",
+                    color = if (sel) androidx.compose.ui.graphics.Color.White else Muted,
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (sel) Primary else com.heftreng.app.ui.theme.SurfaceVar)
+                        .clickable(enabled = enabled) {
+                            val st = range.start.coerceAtMost((totalS - l).coerceAtLeast(0f))
+                            onChange(st..(st + l))
+                            onFinished()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSoundDialog(
@@ -473,20 +573,15 @@ private fun NewSoundDialog(
                         color = Primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
                     )
-                    androidx.compose.material3.RangeSlider(
-                        value         = range,
-                        enabled       = !uploading,
-                        onValueChange = { r ->
-                            var st = r.start; var en = r.endInclusive
-                            if (en - st < minS) { if (st != range.start) st = en - minS else en = st + minS }
-                            if (en - st > maxS) { if (st != range.start) st = en - maxS else en = st + maxS }
-                            range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
-                        },
-                        onValueChangeFinished = { restartIfPlaying(a) },
-                        valueRange = 0f..totalS,
-                        colors = androidx.compose.material3.SliderDefaults.colors(
-                            thumbColor = Primary, activeTrackColor = Primary, inactiveTrackColor = Divider,
-                        ),
+                    ClipWindowPicker(
+                        range      = range,
+                        totalS     = totalS,
+                        lengths    = listOf(10, 15, 30, 60),
+                        seed       = a.name.hashCode(),
+                        ku         = ku,
+                        enabled    = !uploading,
+                        onChange   = { range = it },
+                        onFinished = { restartIfPlaying(a) },
                     )
                     ClipNudgeRow(range, totalS, minS, maxS, ku) { range = it; restartIfPlaying(a) }
                     TextButton(
@@ -548,10 +643,12 @@ private fun NewSoundDialog(
                     uploading = true; error = null
                     val s = startMs(); val e = endMs()
                     scope.launch {
+                        var stage = "clip"
                         val tmp = File(context.cacheDir, "snd_${System.currentTimeMillis()}.m4a")
                         try {
                             phase = if (ku) "Tê kêmkirin…" else "Kesiliyor ve sıkıştırılıyor…"
                             AudioClipper.clip(context, a.uri, s, e, tmp) { progress = it * 0.5f }
+                            stage = "upload"
                             phase = if (ku) "Tê barkirin…" else "Yükleniyor…"
                             val me = FirebaseAuth.getInstance().currentUser
                             SoundRepository.uploadClip(
@@ -566,8 +663,11 @@ private fun NewSoundDialog(
                         } catch (ex: Exception) {
                             tmp.delete()
                             uploading = false
-                            error = if (ku) "Neçê. Pelgeyek din biceribîne an dîsa bike."
-                                    else "İşlem başarısız. Başka bir dosya dene veya tekrar dene."
+                            android.util.Log.e("SoundUpload", "stage=$stage", ex)
+                            val reason = (ex.cause?.message ?: ex.message).orEmpty().take(140)
+                            error = (if (stage == "clip")
+                                        (if (ku) "Birîn/kêmkirin têk çû: " else "Kesme/sıkıştırma başarısız: ")
+                                    else (if (ku) "Barkirin têk çû: " else "Yükleme başarısız: ")) + reason
                         }
                     }
                 },
