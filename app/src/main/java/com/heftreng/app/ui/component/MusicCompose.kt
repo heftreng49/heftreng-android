@@ -609,6 +609,13 @@ private fun MusicTrimPanel(
             ),
         )
 
+        ClipNudgeRow(range, totalS, minS, maxS, ku) { r ->
+            range = r
+            val wasActive = play.isPlaying || play.loading
+            MusicPlayerManager.stopIfKey(key)
+            if (wasActive) MusicPlayerManager.toggle(context, clip(), key)
+        }
+
         Text(
             if (track.isFull) {
                 if (ku) "Beşa 5–30 çirkeyî ji stranê hilbijêre"

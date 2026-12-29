@@ -265,7 +265,7 @@ service cloud.firestore {
                     && request.resource.data.title is string
                     && request.resource.data.title.size() <= 100
                     && request.resource.data.durationMs is int
-                    && request.resource.data.durationMs <= 600000;
+                    && request.resource.data.durationMs <= 65000;
       // Sahip yalnızca başlığı değiştirebilir; başkaları yalnızca sayacı +1 artırabilir
       allow update: if isAuth() && (
                       (resource.data.uid == request.auth.uid

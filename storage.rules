@@ -45,7 +45,7 @@ service firebase.storage {
       allow read:   if true;
       allow create, update: if isOwner(uid)
                             && request.resource.contentType.matches('audio/.*')
-                            && maxSize(20);
+                            && maxSize(5);
       allow delete: if isOwner(uid);
     }
 

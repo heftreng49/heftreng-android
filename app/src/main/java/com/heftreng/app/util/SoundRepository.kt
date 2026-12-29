@@ -47,9 +47,13 @@ data class Sound(
 object SoundRepository {
 
     private const val TAG = "SoundRepo"
-    const val MAX_BYTES    = 20L * 1024 * 1024
-    const val MAX_DURATION = 10 * 60 * 1000          // 10 dk
-    const val MIN_DURATION = MusicRepository.MIN_CLIP_MS
+    /** Seçilebilecek kaynak dosya (cihazda kesilip sıkıştırılacağı için geniş). */
+    const val MAX_SOURCE_BYTES    = 150L * 1024 * 1024
+    const val MAX_SOURCE_DURATION = 90 * 60 * 1000
+    /** Yüklenen klip: 5–60 sn, AAC 96 kbps ≈ 0,7 MB. */
+    const val MIN_DURATION  = MusicRepository.MIN_CLIP_MS
+    const val MAX_DURATION  = 60_000
+    const val MAX_BYTES     = 5L * 1024 * 1024
 
     private val db      get() = FirebaseFirestore.getInstance()
     private val storage get() = FirebaseStorage.getInstance()
@@ -175,30 +179,26 @@ object SoundRepository {
         }
     }
 
-    /** Dosyayı Storage'a yükler ve sounds/{id} belgesini yazar. */
-    suspend fun upload(
-        context    : Context,
-        audio      : PickedAudio,
+    /** Kesilmiş + sıkıştırılmış m4a dosyasını Storage'a yükler ve sounds/{id} belgesini yazar. */
+    suspend fun uploadClip(
+        file       : java.io.File,
+        durationMs : Int,
         title      : String,
         authorName : String,
         onProgress : (Float) -> Unit,
     ): Sound = withContext(Dispatchers.IO) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: throw IllegalStateException("not signed in")
-        require(audio.sizeBytes in 1..MAX_BYTES) { "size" }
-        require(audio.durationMs in MIN_DURATION..MAX_DURATION) { "duration" }
+        require(file.length() in 1..MAX_BYTES) { "size" }
+        require(durationMs in MIN_DURATION..MAX_DURATION) { "duration" }
         val cleanTitle = title.trim().take(100)
         require(cleanTitle.isNotBlank()) { "title" }
 
         val docRef = db.collection("sounds").document()
-        val mime   = context.contentResolver.getType(audio.uri)?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
-        val ext    = when {
-            mime.contains("mp4") || mime.contains("m4a") || mime.contains("aac") -> "m4a"
-            mime.contains("ogg") -> "ogg"
-            mime.contains("wav") -> "wav"
-            else -> "mp3"
-        }
-        val ref = storage.reference.child("sounds/$uid/${docRef.id}.$ext")
-        val task = ref.putFile(audio.uri, com.google.firebase.storage.StorageMetadata.Builder().setContentType(mime).build())
+        val ref = storage.reference.child("sounds/$uid/${docRef.id}.m4a")
+        val task = ref.putFile(
+            Uri.fromFile(file),
+            com.google.firebase.storage.StorageMetadata.Builder().setContentType("audio/mp4").build(),
+        )
         task.addOnProgressListener { s ->
             if (s.totalByteCount > 0) onProgress(s.bytesTransferred.toFloat() / s.totalByteCount)
         }
@@ -212,13 +212,13 @@ object SoundRepository {
                 "title"      to cleanTitle,
                 "titleLower" to cleanTitle.lowercase(),
                 "url"        to url,
-                "durationMs" to audio.durationMs,
-                "sizeBytes"  to audio.sizeBytes,
+                "durationMs" to durationMs,
+                "sizeBytes"  to file.length(),
                 "usageCount" to 0L,
                 "createdAt"  to FieldValue.serverTimestamp(),
             )
         ).await()
-        Sound(docRef.id, uid, authorName.trim(), cleanTitle, url, audio.durationMs, 0L)
+        Sound(docRef.id, uid, authorName.trim(), cleanTitle, url, durationMs, 0L)
     }
 
     /** Kendi sesini sil (Firestore + Storage). Gönderilerdeki kopya bozulmaz: oynatma hata verirse "oynatılamıyor" görünür. */

@@ -1,6 +1,11 @@
 package com.heftreng.app.ui.component
 
 import android.net.Uri
+import java.io.File
+import kotlin.math.roundToInt
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.heftreng.app.util.AudioClipper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -322,6 +327,57 @@ private fun SoundRow(
 //  Yeni ses yükleme
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Başlangıç/bitiş için ±1 sn ince ayar düğmeleri. Aralık her zaman [minS, maxS] uzunluğunda
+ * ve [0, totalS] içinde kalır.
+ */
+@Composable
+internal fun ClipNudgeRow(
+    range    : ClosedFloatingPointRange<Float>,
+    totalS   : Float,
+    minS     : Float,
+    maxS     : Float,
+    ku       : Boolean,
+    onChange : (ClosedFloatingPointRange<Float>) -> Unit,
+) {
+    fun nudgeStart(d: Float) {
+        val st = (range.start + d).coerceIn((range.endInclusive - maxS).coerceAtLeast(0f), range.endInclusive - minS)
+        onChange(st..range.endInclusive)
+    }
+    fun nudgeEnd(d: Float) {
+        val en = (range.endInclusive + d).coerceIn(range.start + minS, minOf(totalS, range.start + maxS))
+        onChange(range.start..en)
+    }
+    @Composable
+    fun chip(label: String, onClick: () -> Unit) {
+        Text(
+            label, color = Primary, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Primary.copy(alpha = 0.12f))
+                .clickable { onClick() }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (ku) "Destpêk" else "Başlangıç", color = Muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                chip("−1") { nudgeStart(-1f) }
+                chip("+1") { nudgeStart(1f) }
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (ku) "Dawî" else "Bitiş", color = Muted, fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                chip("−1") { nudgeEnd(-1f) }
+                chip("+1") { nudgeEnd(1f) }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSoundDialog(
     ku        : Boolean,
@@ -330,13 +386,42 @@ private fun NewSoundDialog(
 ) {
     val context = LocalContext.current
     val scope   = rememberCoroutineScope()
+    val key     = "pick:upload"
 
     var picked    by remember { mutableStateOf<SoundRepository.PickedAudio?>(null) }
+    var range     by remember { mutableStateOf(0f..30f) }
     var title     by remember { mutableStateOf("") }
     var rights    by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
+    var phase     by remember { mutableStateOf("") }
     var progress  by remember { mutableStateOf(0f) }
     var error     by remember { mutableStateOf<String?>(null) }
+
+    val minS = SoundRepository.MIN_DURATION / 1000f
+    val maxS = SoundRepository.MAX_DURATION / 1000f
+    val totalS = (picked?.durationMs ?: 0) / 1000f
+
+    val play by remember {
+        MusicPlayerManager.state
+            .map { if (it.key == key) it else MusicPlayerManager.PlayState() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = MusicPlayerManager.PlayState())
+
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { MusicPlayerManager.stopIfKey(key) }
+    }
+
+    fun startMs() = (range.start * 1000).roundToInt()
+    fun endMs()   = (range.endInclusive * 1000).roundToInt()
+    fun clipTrack(a: SoundRepository.PickedAudio) = MusicTrack(
+        provider = "local", trackId = "upload", title = title.ifBlank { a.name },
+        previewUrl = a.uri.toString(), startMs = startMs(), durationMs = endMs() - startMs(),
+    )
+    fun restartIfPlaying(a: SoundRepository.PickedAudio) {
+        val was = play.isPlaying || play.loading
+        MusicPlayerManager.stopIfKey(key)
+        if (was) MusicPlayerManager.toggle(context, clipTrack(a), key)
+    }
 
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -344,30 +429,82 @@ private fun NewSoundDialog(
             val a = SoundRepository.inspect(context, uri)
             when {
                 a == null -> error = if (ku) "Pelge nehat xwendin." else "Dosya okunamadı."
-                a.sizeBytes > SoundRepository.MAX_BYTES -> error = if (ku) "Pelge pir mezin e (herî zêde 20 MB)." else "Dosya çok büyük (en fazla 20 MB)."
+                a.sizeBytes > SoundRepository.MAX_SOURCE_BYTES -> error = if (ku) "Pelge pir mezin e (herî zêde 150 MB)." else "Dosya çok büyük (en fazla 150 MB)."
                 a.durationMs < SoundRepository.MIN_DURATION -> error = if (ku) "Deng pir kurt e (herî kêm 5 çirke)." else "Ses çok kısa (en az 5 sn)."
-                a.durationMs > SoundRepository.MAX_DURATION -> error = if (ku) "Deng pir dirêj e (herî zêde 10 deqe)." else "Ses çok uzun (en fazla 10 dk)."
+                a.durationMs > SoundRepository.MAX_SOURCE_DURATION -> error = if (ku) "Deng pir dirêj e." else "Ses çok uzun (en fazla 90 dk)."
                 else -> {
                     error = null
+                    MusicPlayerManager.stopIfKey(key)
                     picked = a
+                    range = 0f..minOf(a.durationMs / 1000f, maxS)
                     if (title.isBlank()) title = a.name.substringBeforeLast('.').take(100)
                 }
             }
         }
     }
 
+    fun fmt(x: Float): String { val t = x.roundToInt(); return "%d:%02d".format(t / 60, t % 60) }
+
     AlertDialog(
         onDismissRequest = { if (!uploading) onDismiss() },
         containerColor   = HeftSurface,
         title = { Text(if (ku) "Deng nû" else "Yeni ses", color = OnBackground, fontWeight = FontWeight.Bold) },
         text  = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
                 OutlinedButton2(
                     label   = picked?.let { "${it.name}  ·  ${fmtMs(it.durationMs)}" }
                         ?: if (ku) "Pelga dengê hilbijêre" else "Ses dosyası seç",
                     enabled = !uploading,
                     onClick = { launcher.launch("audio/*") },
                 )
+
+                val a = picked
+                if (a != null) {
+                    Text(
+                        if (ku) "Heta 60 çirke hilbijêre" else "En fazla 60 sn'lik kısmı seç",
+                        color = Muted, fontSize = 12.sp,
+                    )
+                    Text(
+                        "${fmt(range.start)} – ${fmt(range.endInclusive)}  ·  " +
+                            (range.endInclusive - range.start).roundToInt() + if (ku) " çirke" else " sn",
+                        color = Primary, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+                    )
+                    androidx.compose.material3.RangeSlider(
+                        value         = range,
+                        enabled       = !uploading,
+                        onValueChange = { r ->
+                            var st = r.start; var en = r.endInclusive
+                            if (en - st < minS) { if (st != range.start) st = en - minS else en = st + minS }
+                            if (en - st > maxS) { if (st != range.start) st = en - maxS else en = st + maxS }
+                            range = st.coerceAtLeast(0f)..en.coerceAtMost(totalS)
+                        },
+                        onValueChangeFinished = { restartIfPlaying(a) },
+                        valueRange = 0f..totalS,
+                        colors = androidx.compose.material3.SliderDefaults.colors(
+                            thumbColor = Primary, activeTrackColor = Primary, inactiveTrackColor = Divider,
+                        ),
+                    )
+                    ClipNudgeRow(range, totalS, minS, maxS, ku) { range = it; restartIfPlaying(a) }
+                    TextButton(
+                        enabled  = !uploading,
+                        onClick  = { MusicPlayerManager.toggle(context, clipTrack(a), key) },
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        if (play.loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Primary, strokeWidth = 2.dp)
+                        else Icon(if (play.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null,
+                            tint = if (play.failed) Error else Primary, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(
+                            if (play.isPlaying) { if (ku) "Rawestîne" else "Duraklat" } else { if (ku) "Beşê bibihîse" else "Seçimi dinle" },
+                            color = Primary, fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+
                 OutlinedTextField(
                     value         = title,
                     onValueChange = { title = it.take(100) },
@@ -395,7 +532,10 @@ private fun NewSoundDialog(
                         color = Muted, fontSize = 12.sp,
                     )
                 }
-                if (uploading) LinearProgressIndicator(progress = { progress }, color = Primary, modifier = Modifier.fillMaxWidth())
+                if (uploading) {
+                    Text(phase, color = Muted, fontSize = 12.sp)
+                    LinearProgressIndicator(progress = { progress }, color = Primary, modifier = Modifier.fillMaxWidth())
+                }
                 error?.let { Text(it, color = Error, fontSize = 12.sp, textAlign = TextAlign.Start) }
             }
         },
@@ -404,20 +544,30 @@ private fun NewSoundDialog(
                 enabled = picked != null && title.isNotBlank() && rights && !uploading,
                 onClick = {
                     val a = picked ?: return@TextButton
+                    MusicPlayerManager.stopIfKey(key)
                     uploading = true; error = null
+                    val s = startMs(); val e = endMs()
                     scope.launch {
+                        val tmp = File(context.cacheDir, "snd_${System.currentTimeMillis()}.m4a")
                         try {
+                            phase = if (ku) "Tê kêmkirin…" else "Kesiliyor ve sıkıştırılıyor…"
+                            AudioClipper.clip(context, a.uri, s, e, tmp) { progress = it * 0.5f }
+                            phase = if (ku) "Tê barkirin…" else "Yükleniyor…"
                             val me = FirebaseAuth.getInstance().currentUser
-                            SoundRepository.upload(
-                                context, a, title,
+                            SoundRepository.uploadClip(
+                                tmp, e - s, title,
                                 me?.displayName.orEmpty().ifBlank { if (ku) "Bikarhêner" else "Kullanıcı" },
-                            ) { progress = it }
+                            ) { progress = 0.5f + it * 0.5f }
+                            tmp.delete()
                             onDone()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
+                        } catch (ex: CancellationException) {
+                            tmp.delete()
+                            throw ex
+                        } catch (ex: Exception) {
+                            tmp.delete()
                             uploading = false
-                            error = if (ku) "Barkirin têk çû. Dîsa biceribîne." else "Yükleme başarısız. Tekrar dene."
+                            error = if (ku) "Neçê. Pelgeyek din biceribîne an dîsa bike."
+                                    else "İşlem başarısız. Başka bir dosya dene veya tekrar dene."
                         }
                     }
                 },
