@@ -803,13 +803,15 @@ index 0000000..28687b5
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 new file mode 100644
-index 0000000..ec63557
+index 0000000..9e38f73
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
-@@ -0,0 +1,694 @@
+@@ -0,0 +1,696 @@
 +package com.heftreng.app.ui.component
 +
 +import android.net.Uri
++import androidx.compose.foundation.gestures.detectHorizontalDragGestures
++import androidx.compose.foundation.gestures.detectTapGestures
 +import androidx.compose.ui.input.pointer.pointerInput
 +import java.io.File
 +import kotlin.math.roundToInt
@@ -1222,7 +1224,7 @@ index 0000000..ec63557
 +                .background(com.heftreng.app.ui.theme.SurfaceVar)
 +                .pointerInput(totalS, enabled) {
 +                    if (!enabled) return@pointerInput
-+                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
++                    detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
 +                        change.consume()
 +                        val l = cur.endInclusive - cur.start
 +                        val st = (cur.start + dx / size.width * totalS).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
@@ -1231,7 +1233,7 @@ index 0000000..ec63557
 +                }
 +                .pointerInput(totalS, enabled) {
 +                    if (!enabled) return@pointerInput
-+                    androidx.compose.foundation.gestures.detectTapGestures { off ->
++                    detectTapGestures { off ->
 +                        val l = cur.endInclusive - cur.start
 +                        val st = (off.x / size.width * totalS - l / 2).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
 +                        onChange(st..(st + l))

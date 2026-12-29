@@ -1,6 +1,8 @@
 package com.heftreng.app.ui.component
 
 import android.net.Uri
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import java.io.File
 import kotlin.math.roundToInt
@@ -413,7 +415,7 @@ internal fun ClipWindowPicker(
                 .background(com.heftreng.app.ui.theme.SurfaceVar)
                 .pointerInput(totalS, enabled) {
                     if (!enabled) return@pointerInput
-                    androidx.compose.foundation.gestures.detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
+                    detectHorizontalDragGestures(onDragEnd = { onFinished() }) { change, dx ->
                         change.consume()
                         val l = cur.endInclusive - cur.start
                         val st = (cur.start + dx / size.width * totalS).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
@@ -422,7 +424,7 @@ internal fun ClipWindowPicker(
                 }
                 .pointerInput(totalS, enabled) {
                     if (!enabled) return@pointerInput
-                    androidx.compose.foundation.gestures.detectTapGestures { off ->
+                    detectTapGestures { off ->
                         val l = cur.endInclusive - cur.start
                         val st = (off.x / size.width * totalS - l / 2).coerceIn(0f, (totalS - l).coerceAtLeast(0f))
                         onChange(st..(st + l))
