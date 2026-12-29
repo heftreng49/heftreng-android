@@ -40,6 +40,15 @@ service firebase.storage {
       allow write: if isOwner(uid) && isImage() && maxSize(10);
     }
 
+    // ── Kullanıcı sesleri ─────────────────────────────────────────────────
+    match /sounds/{uid}/{fileName} {
+      allow read:   if true;
+      allow create, update: if isOwner(uid)
+                            && request.resource.contentType.matches('audio/.*')
+                            && maxSize(20);
+      allow delete: if isOwner(uid);
+    }
+
     // ── Eski web path'leri — geçiş dönemi için okuma izni ────────────────
     // (eski yüklenen fotoğraflar hâlâ bu path'lerde duruyor)
     match /avatars/{uid}/{fileName} {

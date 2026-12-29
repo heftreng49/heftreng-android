@@ -51,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -278,6 +279,7 @@ fun MusicPickerSheet(
     val focusRequester = remember { FocusRequester() }
     val focusManager   = LocalFocusManager.current
 
+    var mode     by remember { mutableIntStateOf(0) }   // 0: katalog (Apple/Deezer/Audius), 1: kullanıcı sesleri
     var query    by remember { mutableStateOf("") }
     var results  by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
     var loading  by remember { mutableStateOf(false) }
@@ -361,6 +363,36 @@ fun MusicPickerSheet(
                 )
             }
 
+            Row(
+                modifier              = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    if (ku) "Şarkı" else "Şarkılar",
+                    if (ku) "Dengên bikarhêneran" else "Kullanıcı sesleri",
+                ).forEachIndexed { i, label ->
+                    Text(
+                        label,
+                        color      = if (mode == i) Color.White else Muted,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize   = 13.sp,
+                        modifier   = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(if (mode == i) Primary else SurfaceVar)
+                            .clickable {
+                                MusicPlayerManager.stopIfKeyStartsWith("pick:")
+                                mode = i
+                            }
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                    )
+                }
+            }
+
+            if (mode == 1) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    SoundLibraryPanel(ku = ku, onPick = { pending = it })
+                }
+            } else {
             OutlinedTextField(
                 value         = query,
                 onValueChange = { query = it.take(80) },
@@ -439,6 +471,7 @@ fun MusicPickerSheet(
                 textAlign = TextAlign.Center,
                 modifier  = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
             )
+            }
         }
     }
 }
@@ -636,7 +669,7 @@ private fun MusicTrimPanel(
 }
 
 @Composable
-private fun CenterHint(text: String, isError: Boolean = false) {
+internal fun CenterHint(text: String, isError: Boolean = false) {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(
             text,

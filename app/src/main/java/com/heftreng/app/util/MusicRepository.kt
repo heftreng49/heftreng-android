@@ -45,7 +45,8 @@ data class MusicTrack(
         else minOf(totalMs, MusicRepository.PREVIEW_MS).coerceAtLeast(MusicRepository.MIN_CLIP_MS) - startMs
 
     /** Tam şarkı sağlayıcısı mı (Audius)? Aksi halde 30 sn önizleme. */
-    val isFull: Boolean get() = provider == MusicRepository.PROVIDER_AUDIUS
+    val isFull: Boolean get() =
+        provider == MusicRepository.PROVIDER_AUDIUS || provider == MusicRepository.PROVIDER_SOUND
 }
 
 /** Feed gönderisinden güvenli MusicTrack üretir; müzik yoksa/geçersizse null. */
@@ -75,6 +76,8 @@ object MusicRepository {
     const val PROVIDER_DEEZER = "deezer"
     /** Tam uzunlukta şarkı yayını (bağımsız sanatçılar). */
     const val PROVIDER_AUDIUS = "audius"
+    /** Kullanıcıların yüklediği ses kütüphanesi (Firestore sounds + Firebase Storage). */
+    const val PROVIDER_SOUND  = "sound"
     /** Gönderiye eklenecek klip en çok bu kadar olabilir. */
     const val MAX_CLIP_MS = 30_000
     private const val AUDIUS_APP = "HeftReng"
@@ -102,7 +105,8 @@ object MusicRepository {
             val u = URI(url)
             val host = u.host?.lowercase() ?: return false
             u.scheme?.equals("https", ignoreCase = true) == true &&
-                TRUSTED_HOST_SUFFIXES.any { host.endsWith(it) }
+                (host == "firebasestorage.googleapis.com" || host.endsWith(".firebasestorage.app") ||
+                    TRUSTED_HOST_SUFFIXES.any { host.endsWith(it) })
         } catch (_: Exception) {
             false
         }
@@ -111,14 +115,16 @@ object MusicRepository {
     /** Alanları doğrular/kırpar; güvensiz URL'leri boşaltır. Geçersiz parçada null. */
     fun sanitize(t: MusicTrack): MusicTrack? {
         val audius = t.provider == PROVIDER_AUDIUS
-        if (!audius && t.provider != PROVIDER_ITUNES && t.provider != PROVIDER_DEEZER) return null
-        if (!(if (audius) AUDIUS_ID_REGEX else ID_REGEX).matches(t.trackId)) return null
+        val sound  = t.provider == PROVIDER_SOUND
+        val full   = audius || sound
+        if (!full && t.provider != PROVIDER_ITUNES && t.provider != PROVIDER_DEEZER) return null
+        if (!(if (full) AUDIUS_ID_REGEX else ID_REGEX).matches(t.trackId)) return null
         val title = t.title.trim().take(120)
         if (title.isBlank()) return null
         val start: Int
         val dur: Int
         val total: Int
-        if (audius) {
+        if (full) {
             // Tam şarkı: klip her zaman 5–30 sn, şarkının herhangi bir yerinde olabilir
             total = t.totalMs.coerceIn(MIN_CLIP_MS, 6 * 60 * 60 * 1000)
             start = t.startMs.coerceIn(0, (total - MIN_CLIP_MS).coerceAtLeast(0))
@@ -137,7 +143,11 @@ object MusicRepository {
             title      = title,
             artist     = t.artist.trim().take(120),
             coverUrl   = t.coverUrl.takeIf {
-                if (audius) it.startsWith("https://") && it.length < 400 else isTrustedUrl(it)
+                when {
+                    sound  -> false
+                    audius -> it.startsWith("https://") && it.length < 400
+                    else   -> isTrustedUrl(it)
+                }
             } ?: "",
             // Audius akış adresi deterministik: kayıtlı değere güvenmeyip yeniden üret
             previewUrl = if (audius) audiusStreamUrl(t.trackId)
@@ -283,6 +293,7 @@ object MusicRepository {
                 ).optString("preview")
 
                 PROVIDER_AUDIUS -> audiusStreamUrl(track.trackId)
+                PROVIDER_SOUND  -> SoundRepository.fetchUrl(track.trackId)
 
                 else -> null
             }

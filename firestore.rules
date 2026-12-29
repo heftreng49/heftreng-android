@@ -256,6 +256,29 @@ service cloud.firestore {
       allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
       allow delete: if isAuth() && resource.data.uid == request.auth.uid;
     }
+    // ── Kullanıcı ses kütüphanesi ────────────────────────────────────────────
+    match /sounds/{soundId} {
+      allow read:   if isAuth();
+      allow create: if isVerified() && notBanned()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.usageCount == 0
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() <= 100
+                    && request.resource.data.durationMs is int
+                    && request.resource.data.durationMs <= 600000;
+      // Sahip yalnızca başlığı değiştirebilir; başkaları yalnızca sayacı +1 artırabilir
+      allow update: if isAuth() && (
+                      (resource.data.uid == request.auth.uid
+                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'titleLower']))
+                      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usageCount'])
+                        && request.resource.data.usageCount == resource.data.usageCount + 1));
+      allow delete: if isAuth() && resource.data.uid == request.auth.uid;
+    }
+    match /soundSaves/{saveId} {
+      allow read:   if isAuth();
+      allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuth() && resource.data.uid == request.auth.uid;
+    }
     match /feedSaves/{saveId} {
       allow read:   if isAuth();
       allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;

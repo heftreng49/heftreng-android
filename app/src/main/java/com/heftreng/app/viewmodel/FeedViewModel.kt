@@ -1572,6 +1572,11 @@ class FeedViewModel @Inject constructor(
                     "has_music" to (safeMusic != null).toString(),
                 )
 
+                // Kullanıcı sesi kullanıldıysa "N gönderi" sayacını artır (en iyi çaba)
+                if (safeMusic?.provider == com.heftreng.app.util.MusicRepository.PROVIDER_SOUND) {
+                    com.heftreng.app.util.SoundRepository.incrementUsage(safeMusic.trackId)
+                }
+
                 // Mention edilen kullanıcılara bildirim gönder (yorumlardaki mention mantığıyla aynı desen)
                 mentions.distinct().forEach { mentionedUid ->
                     if (mentionedUid.isNotBlank() && mentionedUid != uid) {
