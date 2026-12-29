@@ -2444,7 +2444,7 @@ index 0000000..bc51db5
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/SoundConfig.kt b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
 new file mode 100644
-index 0000000..bbd033b
+index 0000000..a952dda
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/SoundConfig.kt
 @@ -0,0 +1,19 @@
@@ -2458,8 +2458,8 @@ index 0000000..bbd033b
 + *                (sonunda / olmasın)
 + */
 +object SoundConfig {
-+    const val WORKER_URL  = "https://BURAYA-WORKER-ADRESI.workers.dev"
-+    const val PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"
++    const val WORKER_URL  = "https://heftreng-sounds.heftreng.workers.dev"
++    const val PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
 +
 +    val isConfigured: Boolean get() = !WORKER_URL.contains("BURAYA") && !PUBLIC_BASE.contains("BURAYA")
 +
@@ -3008,7 +3008,7 @@ index 0000000..0eef1f5
 +};
 diff --git a/r2-worker/wrangler.toml b/r2-worker/wrangler.toml
 new file mode 100644
-index 0000000..54dbb42
+index 0000000..39caf86
 --- /dev/null
 +++ b/r2-worker/wrangler.toml
 @@ -0,0 +1,11 @@
@@ -3018,11 +3018,11 @@ index 0000000..54dbb42
 +
 +[[r2_buckets]]
 +binding = "BUCKET"
-+bucket_name = "BURAYA-BUCKET-ADI"
++bucket_name = "heftreng-sounds"
 +
 +[vars]
-+FIREBASE_PROJECT = "BURAYA-FIREBASE-PROJE-KIMLIGI"
-+PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"
++FIREBASE_PROJECT = "bloggerheftreng"
++PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
 diff --git a/storage.rules b/storage.rules
 index bbe56a8..49745ee 100644
 --- a/storage.rules

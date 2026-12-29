@@ -8,8 +8,8 @@ package com.heftreng.app.util
  *                (sonunda / olmasın)
  */
 object SoundConfig {
-    const val WORKER_URL  = "https://BURAYA-WORKER-ADRESI.workers.dev"
-    const val PUBLIC_BASE = "https://BURAYA-R2-PUBLIC-ADRESI.r2.dev"
+    const val WORKER_URL  = "https://heftreng-sounds.heftreng.workers.dev"
+    const val PUBLIC_BASE = "https://pub-784b3a94c5fd430aae1f98e154b5ff91.r2.dev"
 
     val isConfigured: Boolean get() = !WORKER_URL.contains("BURAYA") && !PUBLIC_BASE.contains("BURAYA")
 
