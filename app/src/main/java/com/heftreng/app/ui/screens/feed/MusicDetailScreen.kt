@@ -205,7 +205,7 @@ fun MusicDetailScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 IconButton(onClick = {
-                                    val clip = if (t.isFull) t.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS)
+                                    val clip = if (t.isFull) t.copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS)
                                                else t.copy(startMs = 0, durationMs = 0)
                                     MusicPlayerManager.toggle(context, clip, key)
                                 }) {

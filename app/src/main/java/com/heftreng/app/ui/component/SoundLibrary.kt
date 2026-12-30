@@ -297,7 +297,7 @@ private fun SoundRow(
             modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(Primary.copy(alpha = 0.15f))
                 .clickable {
                     MusicPlayerManager.toggle(
-                        context, sound.toTrack().copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS), key,
+                        context, sound.toTrack().copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS), key,
                     )
                 },
             contentAlignment = Alignment.Center,
@@ -546,7 +546,7 @@ private fun NewSoundDialog(
                     error = null
                     MusicPlayerManager.stopIfKey(key)
                     picked = a
-                    range = 0f..minOf(a.durationMs / 1000f, maxS)
+                    range = 0f..minOf(a.durationMs / 1000f, 30f)
                     if (title.isBlank()) title = a.name.substringBeforeLast('.').take(100)
                 }
             }
@@ -574,7 +574,7 @@ private fun NewSoundDialog(
                 val a = picked
                 if (a != null) {
                     Text(
-                        if (ku) "Heta 60 çirke hilbijêre" else "En fazla 60 sn'lik kısmı seç",
+                        if (ku) "Heta 90 çirke hilbijêre" else "En fazla 90 sn'lik kısmı seç",
                         color = Muted, fontSize = 12.sp,
                     )
                     Text(
@@ -586,7 +586,7 @@ private fun NewSoundDialog(
                     ClipWindowPicker(
                         range      = range,
                         totalS     = totalS,
-                        lengths    = listOf(10, 15, 30, 60),
+                        lengths    = listOf(15, 30, 60, 90),
                         seed       = a.name.hashCode(),
                         ku         = ku,
                         enabled    = !uploading,

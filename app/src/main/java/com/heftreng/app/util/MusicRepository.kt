@@ -79,7 +79,7 @@ object MusicRepository {
     /** Kullanıcıların yüklediği ses kütüphanesi (Firestore sounds + Firebase Storage). */
     const val PROVIDER_SOUND  = "sound"
     /** Gönderiye eklenecek klip en çok bu kadar olabilir. */
-    const val MAX_CLIP_MS = 30_000
+    const val MAX_CLIP_MS = 90_000
     private const val AUDIUS_APP = "HeftReng"
     private val AUDIUS_ID_REGEX = Regex("[A-Za-z0-9]{1,20}")
 
@@ -126,10 +126,10 @@ object MusicRepository {
         val dur: Int
         val total: Int
         if (full) {
-            // Tam şarkı: klip her zaman 5–30 sn, şarkının herhangi bir yerinde olabilir
+            // Tam şarkı: klip her zaman 5–90 sn, şarkının herhangi bir yerinde olabilir
             total = t.totalMs.coerceIn(MIN_CLIP_MS, 6 * 60 * 60 * 1000)
             start = t.startMs.coerceIn(0, (total - MIN_CLIP_MS).coerceAtLeast(0))
-            val d = if (t.durationMs <= 0) MAX_CLIP_MS else t.durationMs
+            val d = if (t.durationMs <= 0) PREVIEW_MS else t.durationMs
             dur   = d.coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)
         } else {
             total = PREVIEW_MS

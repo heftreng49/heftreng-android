@@ -582,7 +582,7 @@ private fun MusicTrimPanel(
         ClipWindowPicker(
             range      = range,
             totalS     = totalS,
-            lengths    = listOf(5, 10, 15, 20, 30).filter { it <= maxS + 0.01f },
+            lengths    = (if (track.isFull) listOf(15, 30, 60, 90) else listOf(5, 10, 15, 20, 30)).filter { it <= maxS + 0.01f },
             seed       = track.key.hashCode(),
             ku         = ku,
             onChange   = { range = it },
@@ -603,8 +603,8 @@ private fun MusicTrimPanel(
 
         Text(
             if (track.isFull) {
-                if (ku) "Beşa 5–30 çirkeyî ji stranê hilbijêre"
-                else    "Şarkının herhangi bir yerinden 5–30 sn seç"
+                if (ku) "Beşa 5–90 çirkeyî ji stranê hilbijêre"
+                else    "Şarkının herhangi bir yerinden 5–90 sn seç"
             } else {
                 if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
                 else    "Başlangıcı ve bitişi kaydır (en az 5 sn)"
@@ -744,7 +744,7 @@ internal fun MusicTrackRow(
         IconButton(
             onClick  = {
                 // Tam şarkıda listede yalnızca ilk 30 sn çalsın
-                val t = if (track.isFull) track.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS) else track
+                val t = if (track.isFull) track.copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS) else track
                 MusicPlayerManager.toggle(context, t, instanceKey)
             },
             modifier = Modifier.size(40.dp),

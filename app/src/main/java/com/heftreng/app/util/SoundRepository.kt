@@ -49,9 +49,9 @@ object SoundRepository {
     /** Seçilebilecek kaynak dosya (cihazda kesilip sıkıştırılacağı için geniş). */
     const val MAX_SOURCE_BYTES    = 150L * 1024 * 1024
     const val MAX_SOURCE_DURATION = 90 * 60 * 1000
-    /** Yüklenen klip: 5–60 sn, AAC 96 kbps ≈ 0,7 MB. */
+    /** Yüklenen klip: 5–90 sn, AAC 96 kbps ≈ 1,1 MB. */
     const val MIN_DURATION  = MusicRepository.MIN_CLIP_MS
-    const val MAX_DURATION  = 60_000
+    const val MAX_DURATION  = 90_000
     const val MAX_BYTES     = 5L * 1024 * 1024
 
     private val db      get() = FirebaseFirestore.getInstance()

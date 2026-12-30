@@ -15,7 +15,7 @@ import java.io.IOException
 /**
  * Ses dosyasından [startMs, endMs) aralığını keser ve AAC (m4a) olarak sıkıştırır.
  * Tamamen cihazda, ek kütüphane olmadan (MediaExtractor → MediaCodec çözücü → AAC kodlayıcı → MediaMuxer).
- * 60 sn'lik bir klip 96 kbps'de ~0,7 MB tutar.
+ * 90 sn'lik bir klip 96 kbps'de ~1,1 MB tutar.
  */
 object AudioClipper {
 

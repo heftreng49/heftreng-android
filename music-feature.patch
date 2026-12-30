@@ -66,7 +66,7 @@ index 8325a34..848167f 100644
                  navController.navigate("author_detail/${post.libraryAuthorId}")
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 new file mode 100644
-index 0000000..8ac20b2
+index 0000000..3f60577
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 @@ -0,0 +1,853 @@
@@ -654,7 +654,7 @@ index 0000000..8ac20b2
 +        ClipWindowPicker(
 +            range      = range,
 +            totalS     = totalS,
-+            lengths    = listOf(5, 10, 15, 20, 30).filter { it <= maxS + 0.01f },
++            lengths    = (if (track.isFull) listOf(15, 30, 60, 90) else listOf(5, 10, 15, 20, 30)).filter { it <= maxS + 0.01f },
 +            seed       = track.key.hashCode(),
 +            ku         = ku,
 +            onChange   = { range = it },
@@ -675,8 +675,8 @@ index 0000000..8ac20b2
 +
 +        Text(
 +            if (track.isFull) {
-+                if (ku) "Beşa 5–30 çirkeyî ji stranê hilbijêre"
-+                else    "Şarkının herhangi bir yerinden 5–30 sn seç"
++                if (ku) "Beşa 5–90 çirkeyî ji stranê hilbijêre"
++                else    "Şarkının herhangi bir yerinden 5–90 sn seç"
 +            } else {
 +                if (ku) "Destpêk û dawiyê bikişîne (herî kêm 5 çirke)"
 +                else    "Başlangıcı ve bitişi kaydır (en az 5 sn)"
@@ -816,7 +816,7 @@ index 0000000..8ac20b2
 +        IconButton(
 +            onClick  = {
 +                // Tam şarkıda listede yalnızca ilk 30 sn çalsın
-+                val t = if (track.isFull) track.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS) else track
++                val t = if (track.isFull) track.copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS) else track
 +                MusicPlayerManager.toggle(context, t, instanceKey)
 +            },
 +            modifier = Modifier.size(40.dp),
@@ -925,7 +925,7 @@ index 0000000..8ac20b2
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 new file mode 100644
-index 0000000..b267644
+index 0000000..3d713fa
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 @@ -0,0 +1,690 @@
@@ -1228,7 +1228,7 @@ index 0000000..b267644
 +            modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp)).background(Primary.copy(alpha = 0.15f))
 +                .clickable {
 +                    MusicPlayerManager.toggle(
-+                        context, sound.toTrack().copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS), key,
++                        context, sound.toTrack().copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS), key,
 +                    )
 +                },
 +            contentAlignment = Alignment.Center,
@@ -1477,7 +1477,7 @@ index 0000000..b267644
 +                    error = null
 +                    MusicPlayerManager.stopIfKey(key)
 +                    picked = a
-+                    range = 0f..minOf(a.durationMs / 1000f, maxS)
++                    range = 0f..minOf(a.durationMs / 1000f, 30f)
 +                    if (title.isBlank()) title = a.name.substringBeforeLast('.').take(100)
 +                }
 +            }
@@ -1505,7 +1505,7 @@ index 0000000..b267644
 +                val a = picked
 +                if (a != null) {
 +                    Text(
-+                        if (ku) "Heta 60 çirke hilbijêre" else "En fazla 60 sn'lik kısmı seç",
++                        if (ku) "Heta 90 çirke hilbijêre" else "En fazla 90 sn'lik kısmı seç",
 +                        color = Muted, fontSize = 12.sp,
 +                    )
 +                    Text(
@@ -1517,7 +1517,7 @@ index 0000000..b267644
 +                    ClipWindowPicker(
 +                        range      = range,
 +                        totalS     = totalS,
-+                        lengths    = listOf(10, 15, 30, 60),
++                        lengths    = listOf(15, 30, 60, 90),
 +                        seed       = a.name.hashCode(),
 +                        ku         = ku,
 +                        enabled    = !uploading,
@@ -1779,7 +1779,7 @@ index cc9a402..11363c8 100644
          // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt
 new file mode 100644
-index 0000000..9f79fd7
+index 0000000..e18a050
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt
 @@ -0,0 +1,294 @@
@@ -1990,7 +1990,7 @@ index 0000000..9f79fd7
 +                                contentAlignment = Alignment.Center,
 +                            ) {
 +                                IconButton(onClick = {
-+                                    val clip = if (t.isFull) t.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS)
++                                    val clip = if (t.isFull) t.copy(startMs = 0, durationMs = MusicRepository.PREVIEW_MS)
 +                                               else t.copy(startMs = 0, durationMs = 0)
 +                                    MusicPlayerManager.toggle(context, clip, key)
 +                                }) {
@@ -2098,7 +2098,7 @@ index e993bbf..6261e2b 100644
                          repostsCount  = (d["reposts"]    as? Long)?.toInt() ?: 0,
 diff --git a/app/src/main/java/com/heftreng/app/util/AudioClipper.kt b/app/src/main/java/com/heftreng/app/util/AudioClipper.kt
 new file mode 100644
-index 0000000..2a460a5
+index 0000000..603d650
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/AudioClipper.kt
 @@ -0,0 +1,208 @@
@@ -2119,7 +2119,7 @@ index 0000000..2a460a5
 +/**
 + * Ses dosyasından [startMs, endMs) aralığını keser ve AAC (m4a) olarak sıkıştırır.
 + * Tamamen cihazda, ek kütüphane olmadan (MediaExtractor → MediaCodec çözücü → AAC kodlayıcı → MediaMuxer).
-+ * 60 sn'lik bir klip 96 kbps'de ~0,7 MB tutar.
++ * 90 sn'lik bir klip 96 kbps'de ~1,1 MB tutar.
 + */
 +object AudioClipper {
 +
@@ -2578,7 +2578,7 @@ index 0000000..3438c12
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 new file mode 100644
-index 0000000..876e2af
+index 0000000..eb4fa2b
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 @@ -0,0 +1,341 @@
@@ -2663,7 +2663,7 @@ index 0000000..876e2af
 +    /** Kullanıcıların yüklediği ses kütüphanesi (Firestore sounds + Firebase Storage). */
 +    const val PROVIDER_SOUND  = "sound"
 +    /** Gönderiye eklenecek klip en çok bu kadar olabilir. */
-+    const val MAX_CLIP_MS = 30_000
++    const val MAX_CLIP_MS = 90_000
 +    private const val AUDIUS_APP = "HeftReng"
 +    private val AUDIUS_ID_REGEX = Regex("[A-Za-z0-9]{1,20}")
 +
@@ -2710,10 +2710,10 @@ index 0000000..876e2af
 +        val dur: Int
 +        val total: Int
 +        if (full) {
-+            // Tam şarkı: klip her zaman 5–30 sn, şarkının herhangi bir yerinde olabilir
++            // Tam şarkı: klip her zaman 5–90 sn, şarkının herhangi bir yerinde olabilir
 +            total = t.totalMs.coerceIn(MIN_CLIP_MS, 6 * 60 * 60 * 1000)
 +            start = t.startMs.coerceIn(0, (total - MIN_CLIP_MS).coerceAtLeast(0))
-+            val d = if (t.durationMs <= 0) MAX_CLIP_MS else t.durationMs
++            val d = if (t.durationMs <= 0) PREVIEW_MS else t.durationMs
 +            dur   = d.coerceIn(MIN_CLIP_MS, MAX_CLIP_MS)
 +        } else {
 +            total = PREVIEW_MS
@@ -2951,7 +2951,7 @@ index 0000000..d0ec8bc
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/SoundRepository.kt b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
 new file mode 100644
-index 0000000..1df819d
+index 0000000..b12c549
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
 @@ -0,0 +1,299 @@
@@ -3006,9 +3006,9 @@ index 0000000..1df819d
 +    /** Seçilebilecek kaynak dosya (cihazda kesilip sıkıştırılacağı için geniş). */
 +    const val MAX_SOURCE_BYTES    = 150L * 1024 * 1024
 +    const val MAX_SOURCE_DURATION = 90 * 60 * 1000
-+    /** Yüklenen klip: 5–60 sn, AAC 96 kbps ≈ 0,7 MB. */
++    /** Yüklenen klip: 5–90 sn, AAC 96 kbps ≈ 1,1 MB. */
 +    const val MIN_DURATION  = MusicRepository.MIN_CLIP_MS
-+    const val MAX_DURATION  = 60_000
++    const val MAX_DURATION  = 90_000
 +    const val MAX_BYTES     = 5L * 1024 * 1024
 +
 +    private val db      get() = FirebaseFirestore.getInstance()
@@ -3382,7 +3382,7 @@ index 558f314..ecf6e38 100644
                              quoteText     = (quoteObj?.get("text")   as? String) ?: fd["quoteText"]  as? String ?: "",
                              bookName      = (quoteObj?.get("book")   as? String) ?: fd["bookName"]   as? String ?: "",
 diff --git a/firestore.rules b/firestore.rules
-index e8e08b1..f0430a6 100644
+index e8e08b1..ae659ff 100644
 --- a/firestore.rules
 +++ b/firestore.rules
 @@ -256,6 +256,35 @@ service cloud.firestore {
@@ -3398,7 +3398,7 @@ index e8e08b1..f0430a6 100644
 +                    && request.resource.data.title is string
 +                    && request.resource.data.title.size() <= 100
 +                    && request.resource.data.durationMs is int
-+                    && request.resource.data.durationMs <= 65000;
++                    && request.resource.data.durationMs <= 95000;
 +      // Sahip yalnızca başlığı değiştirebilir; başkaları yalnızca sayacı +1 artırabilir
 +      allow update: if isAuth() && (
 +                      (resource.data.uid == request.auth.uid
