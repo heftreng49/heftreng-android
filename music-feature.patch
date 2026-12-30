@@ -2527,10 +2527,10 @@ index 0000000..3438c12
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 new file mode 100644
-index 0000000..59a8438
+index 0000000..876e2af
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,341 @@
 +package com.heftreng.app.util
 +
 +import android.util.Log
@@ -2704,7 +2704,16 @@ index 0000000..59a8438
 +            val itunes = async { safe { searchItunes(q) } }
 +            val deezer = async { safe { searchDeezer(q) } }
 +            val audius = async { safe { searchAudius(q) } }
-+            val own    = async { safe { SoundRepository.search(q).map { it.toTrack() } } }
++            val own    = async {
++                try {
++                    SoundRepository.search(q).map { it.toTrack() }
++                } catch (e: CancellationException) {
++                    throw e
++                } catch (e: Exception) {
++                    Log.w(TAG, "sound search failed: ${e.message}")
++                    null
++                }
++            }
 +            val a = itunes.await()
 +            val b = deezer.await()
 +            val c = audius.await()

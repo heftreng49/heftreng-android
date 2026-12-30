@@ -171,7 +171,16 @@ object MusicRepository {
             val itunes = async { safe { searchItunes(q) } }
             val deezer = async { safe { searchDeezer(q) } }
             val audius = async { safe { searchAudius(q) } }
-            val own    = async { safe { SoundRepository.search(q).map { it.toTrack() } } }
+            val own    = async {
+                try {
+                    SoundRepository.search(q).map { it.toTrack() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "sound search failed: ${e.message}")
+                    null
+                }
+            }
             val a = itunes.await()
             val b = deezer.await()
             val c = audius.await()
