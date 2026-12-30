@@ -274,6 +274,12 @@ service cloud.firestore {
                         && request.resource.data.usageCount == resource.data.usageCount + 1));
       allow delete: if isAuth() && resource.data.uid == request.auth.uid;
     }
+    // Kaydedilen sesler (tüm sağlayıcılar): yalnızca sahibi okur/yazar
+    match /musicSaves/{saveId} {
+      allow read:   if isAuth() && resource.data.uid == request.auth.uid;
+      allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuth() && resource.data.uid == request.auth.uid;
+    }
     match /soundSaves/{saveId} {
       allow read:   if isAuth();
       allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;

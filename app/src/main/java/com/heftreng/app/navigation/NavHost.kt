@@ -139,6 +139,7 @@ sealed class Screen(val route: String) {
     object ArchivedPosts : Screen("archived_posts")
     object BookChapter   : Screen("book_chapter/{bid}/{cid}") { fun go(b: String, c: String) = "book_chapter/$b/$c" }
     object DailyWord     : Screen("daily_word")
+    object Music         : Screen("music/{provider}/{trackId}") { fun go(provider: String, id: String) = "music/$provider/$id" }
 }
 
 // ── Alt bar ───────────────────────────────────────────────────────────────────
@@ -955,6 +956,19 @@ fun HeftrangNavHost(
                         type          = back.arguments?.getString("type") ?: "book",
                         navController = navController,
                         language      = language,
+                    )
+                }
+                composable(
+                    route = Screen.Music.route,
+                    arguments = listOf(
+                        androidx.navigation.navArgument("provider") { type = androidx.navigation.NavType.StringType },
+                        androidx.navigation.navArgument("trackId")  { type = androidx.navigation.NavType.StringType },
+                    )
+                ) { back ->
+                    com.heftreng.app.ui.screens.feed.MusicDetailScreen(
+                        navController = navController,
+                        provider      = back.arguments?.getString("provider") ?: "",
+                        trackId       = back.arguments?.getString("trackId") ?: "",
                     )
                 }
                 composable(Screen.SavedPosts.route) {

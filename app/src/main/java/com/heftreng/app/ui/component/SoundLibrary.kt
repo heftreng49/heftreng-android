@@ -105,7 +105,8 @@ fun SoundLibraryPanel(
     var sounds    by remember { mutableStateOf<List<Sound>>(emptyList()) }
     var loading   by remember { mutableStateOf(true) }
     var failed    by remember { mutableStateOf(false) }
-    var savedIds  by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var savedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var savedList by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var showNew   by remember { mutableStateOf(false) }
     var deleting  by remember { mutableStateOf<Sound?>(null) }
@@ -115,14 +116,15 @@ fun SoundLibraryPanel(
         val q = query.trim()
         if (q.isNotEmpty()) delay(400)
         try {
+            savedList = emptyList()
             sounds = when {
                 q.length >= 2 -> SoundRepository.search(q)
                 q.isNotEmpty() -> emptyList()
                 tab == 0 -> SoundRepository.popular()
-                tab == 1 -> SoundRepository.saved(myUid)
+                tab == 1 -> { savedList = SoundRepository.savedTracks(myUid); emptyList() }
                 else     -> SoundRepository.mine(myUid).sortedByDescending { it.usageCount }
             }
-            if (myUid.isNotEmpty()) savedIds = SoundRepository.savedIds(myUid)
+            if (myUid.isNotEmpty()) savedKeys = SoundRepository.savedKeys(myUid)
             failed = false
         } catch (e: CancellationException) {
             throw e
@@ -194,6 +196,12 @@ fun SoundLibraryPanel(
                     modifier = Modifier.align(Alignment.Center).size(28.dp), color = Primary, strokeWidth = 2.5.dp,
                 )
                 failed -> CenterHint(if (ku) "Girêdan têk çû. Dîsa biceribîne." else "Bağlantı hatası. Tekrar dene.", isError = true)
+                tab == 1 && query.isBlank() && savedList.isNotEmpty() -> LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(savedList, key = { it.key }) { t ->
+                        MusicTrackRow(track = t, ku = ku, onPick = { MusicPlayerManager.stop(); onPick(t) })
+                        HorizontalDivider(color = Divider, thickness = 0.5.dp)
+                    }
+                }
                 sounds.isEmpty() -> CenterHint(
                     when {
                         query.isNotBlank() -> if (ku) "Encam nehat dîtin" else "Sonuç bulunamadı"
@@ -207,15 +215,16 @@ fun SoundLibraryPanel(
                         SoundRow(
                             sound   = s,
                             ku      = ku,
-                            isSaved = s.id in savedIds,
+                            isSaved = "sound:${s.id}" in savedKeys,
                             isMine  = s.uid == myUid && myUid.isNotEmpty(),
                             onPick  = { MusicPlayerManager.stop(); onPick(s.toTrack()) },
                             onSave  = {
-                                val now = s.id !in savedIds
-                                savedIds = if (now) savedIds + s.id else savedIds - s.id
+                                val k = "sound:${s.id}"
+                                val now = k !in savedKeys
+                                savedKeys = if (now) savedKeys + k else savedKeys - k
                                 scope.launch {
-                                    try { SoundRepository.setSaved(myUid, s.id, now) } catch (e: CancellationException) { throw e }
-                                    catch (e: Exception) { savedIds = if (now) savedIds - s.id else savedIds + s.id }
+                                    try { SoundRepository.setSaved(myUid, s.toTrack(), now) } catch (e: CancellationException) { throw e }
+                                    catch (e: Exception) { savedKeys = if (now) savedKeys - k else savedKeys + k }
                                 }
                             },
                             onDelete = { deleting = s },
@@ -493,7 +502,6 @@ private fun NewSoundDialog(
     var picked    by remember { mutableStateOf<SoundRepository.PickedAudio?>(null) }
     var range     by remember { mutableStateOf(0f..30f) }
     var title     by remember { mutableStateOf("") }
-    var rights    by remember { mutableStateOf(false) }
     var uploading by remember { mutableStateOf(false) }
     var phase     by remember { mutableStateOf("") }
     var progress  by remember { mutableStateOf(0f) }
@@ -615,20 +623,6 @@ private fun NewSoundDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable(enabled = !uploading) { rights = !rights },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = rights, onCheckedChange = { rights = it }, enabled = !uploading,
-                        colors = CheckboxDefaults.colors(checkedColor = Primary),
-                    )
-                    Text(
-                        if (ku) "Mafê min ê vî dengî heye an destûra min heye. Dibe ku dengên li dijî qaîdeyan werin jêbirin."
-                        else    "Bu sesi yükleme hakkım var veya izin aldım. Kurallara aykırı sesler kaldırılabilir.",
-                        color = Muted, fontSize = 12.sp,
-                    )
-                }
                 if (uploading) {
                     Text(phase, color = Muted, fontSize = 12.sp)
                     LinearProgressIndicator(progress = { progress }, color = Primary, modifier = Modifier.fillMaxWidth())
@@ -638,7 +632,7 @@ private fun NewSoundDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = picked != null && title.isNotBlank() && rights && !uploading,
+                enabled = picked != null && title.isNotBlank() && !uploading,
                 onClick = {
                     val a = picked ?: return@TextButton
                     MusicPlayerManager.stopIfKey(key)

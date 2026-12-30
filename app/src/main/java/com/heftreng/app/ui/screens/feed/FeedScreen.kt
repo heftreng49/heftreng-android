@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -303,6 +304,15 @@ fun FeedScreen(
     var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
     var showMusicPicker   by remember { mutableStateOf(false) }
     var editingMusic      by remember { mutableStateOf(false) }   // true: seçili şarkının sadece kısmını değiştir
+    // Ses sayfasından "Bu sesi kullan": parça yeni gönderiye eklenip yazma penceresi açılır
+    val pendingMusic by com.heftreng.app.util.MusicDraft.pending.collectAsState()
+    LaunchedEffect(pendingMusic) {
+        pendingMusic?.let { t ->
+            inlineMusic = com.heftreng.app.util.MusicRepository.sanitize(t) ?: t
+            showComposeDialog = true
+            com.heftreng.app.util.MusicDraft.pending.value = null
+        }
+    }
     // Inline metin değişince link tespit et
     // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
     LaunchedEffect(inlineText.length) {
@@ -1046,6 +1056,7 @@ fun FeedScreen(
                             vm.toggleSave(post)
                         },
                         onProfile = { navController.navigate(Screen.Profile.go(post.uid)) },
+                        onTapMusic = { prov, id -> navController.navigate(Screen.Music.go(prov, id)) },
                         onComment = { navController.navigate(Screen.PostDetail.go(post.id)) },
                         onShare   = {
                             if (post.isRepostedByMe) showUnrepostConfirm = true
@@ -1794,6 +1805,7 @@ fun PostCard(
     onTapBook    : ((String) -> Unit)? = null,
     onTapRepost  : ((postId: String, type: String) -> Unit)? = null,
     onTapHashtag : ((postId: String) -> Unit)? = null,
+    onTapMusic   : ((provider: String, trackId: String) -> Unit)? = null,
     onTapMention : ((uid: String) -> Unit)? = null,
     onReport     : (() -> Unit)? = null,
     onBlock      : (() -> Unit)? = null,
@@ -1913,6 +1925,27 @@ fun PostCard(
                         if (post.ts != null) {
                             Text("·", color = Muted, fontSize = 12.sp)
                             Text(postTimeAgo(post.ts.seconds, ku), color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                    // Instagram gibi: adın hemen altında tıklanabilir ses satırı
+                    if (post.musicTrackId.isNotBlank() && post.musicProvider.isNotBlank() && post.musicTitle.isNotBlank()) {
+                        Row(
+                            verticalAlignment     = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(enabled = onTapMusic != null) { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
+                        ) {
+                            Icon(
+                                androidx.compose.material.icons.Icons.Filled.MusicNote, null,
+                                tint = Primary, modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                post.musicTitle + if (post.musicArtist.isNotBlank()) "  ·  ${post.musicArtist}" else "",
+                                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }

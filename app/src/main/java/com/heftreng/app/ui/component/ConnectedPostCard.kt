@@ -127,6 +127,7 @@ fun ConnectedPostCard(
             else if (post.bookName.isNotBlank())
                 navController.navigate("book_quotes/${URLEncoder.encode(post.bookName, "UTF-8")}")
         },
+        onTapMusic = { prov, id -> navController.navigate(com.heftreng.app.navigation.Screen.Music.go(prov, id)) },
         onTapAuthor = { _ ->
             if (post.libraryAuthorId.isNotBlank())
                 navController.navigate("author_detail/${post.libraryAuthorId}")

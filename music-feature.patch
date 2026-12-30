@@ -20,12 +20,56 @@ index 5180d14..bb4b731 100644
      val badges        : List<String> = emptyList(),
      val repostTitle   : String     = "",
      val repostUrl     : String     = "",
+diff --git a/app/src/main/java/com/heftreng/app/navigation/NavHost.kt b/app/src/main/java/com/heftreng/app/navigation/NavHost.kt
+index e03063a..ee48eb5 100644
+--- a/app/src/main/java/com/heftreng/app/navigation/NavHost.kt
++++ b/app/src/main/java/com/heftreng/app/navigation/NavHost.kt
+@@ -139,6 +139,7 @@ sealed class Screen(val route: String) {
+     object ArchivedPosts : Screen("archived_posts")
+     object BookChapter   : Screen("book_chapter/{bid}/{cid}") { fun go(b: String, c: String) = "book_chapter/$b/$c" }
+     object DailyWord     : Screen("daily_word")
++    object Music         : Screen("music/{provider}/{trackId}") { fun go(provider: String, id: String) = "music/$provider/$id" }
+ }
+ 
+ // ── Alt bar ───────────────────────────────────────────────────────────────────
+@@ -957,6 +958,19 @@ fun HeftrangNavHost(
+                         language      = language,
+                     )
+                 }
++                composable(
++                    route = Screen.Music.route,
++                    arguments = listOf(
++                        androidx.navigation.navArgument("provider") { type = androidx.navigation.NavType.StringType },
++                        androidx.navigation.navArgument("trackId")  { type = androidx.navigation.NavType.StringType },
++                    )
++                ) { back ->
++                    com.heftreng.app.ui.screens.feed.MusicDetailScreen(
++                        navController = navController,
++                        provider      = back.arguments?.getString("provider") ?: "",
++                        trackId       = back.arguments?.getString("trackId") ?: "",
++                    )
++                }
+                 composable(Screen.SavedPosts.route) {
+                     SavedPostsScreen(navController = navController)
+                 }
+diff --git a/app/src/main/java/com/heftreng/app/ui/component/ConnectedPostCard.kt b/app/src/main/java/com/heftreng/app/ui/component/ConnectedPostCard.kt
+index 8325a34..848167f 100644
+--- a/app/src/main/java/com/heftreng/app/ui/component/ConnectedPostCard.kt
++++ b/app/src/main/java/com/heftreng/app/ui/component/ConnectedPostCard.kt
+@@ -127,6 +127,7 @@ fun ConnectedPostCard(
+             else if (post.bookName.isNotBlank())
+                 navController.navigate("book_quotes/${URLEncoder.encode(post.bookName, "UTF-8")}")
+         },
++        onTapMusic = { prov, id -> navController.navigate(com.heftreng.app.navigation.Screen.Music.go(prov, id)) },
+         onTapAuthor = { _ ->
+             if (post.libraryAuthorId.isNotBlank())
+                 navController.navigate("author_detail/${post.libraryAuthorId}")
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 new file mode 100644
-index 0000000..28687b5
+index 0000000..8393ac3
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
-@@ -0,0 +1,775 @@
+@@ -0,0 +1,780 @@
 +package com.heftreng.app.ui.component
 +
 +import androidx.compose.foundation.background
@@ -702,7 +746,7 @@ index 0000000..28687b5
 +}
 +
 +@Composable
-+private fun MusicTrackRow(
++internal fun MusicTrackRow(
 +    track  : MusicTrack,
 +    ku     : Boolean,
 +    onPick : () -> Unit,
@@ -752,10 +796,15 @@ index 0000000..28687b5
 +                overflow   = TextOverflow.Ellipsis,
 +            )
 +            Text(
-+                track.artist + if (track.isFull) {
-+                    "  ·  " + (if (ku) "Stranê temam" else "Tam şarkı") +
-+                        " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
-+                } else "",
++                track.artist + when {
++                    track.provider == MusicRepository.PROVIDER_SOUND ->
++                        "  ·  " + (if (ku) "Dengê bikarhêner" else "Kullanıcı sesi") +
++                            " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
++                    track.isFull ->
++                        "  ·  " + (if (ku) "Stranê temam" else "Tam şarkı") +
++                            " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
++                    else -> ""
++                },
 +                color    = Muted,
 +                fontSize = 12.sp,
 +                maxLines = 1,
@@ -803,10 +852,10 @@ index 0000000..28687b5
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 new file mode 100644
-index 0000000..9e38f73
+index 0000000..b267644
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
-@@ -0,0 +1,696 @@
+@@ -0,0 +1,690 @@
 +package com.heftreng.app.ui.component
 +
 +import android.net.Uri
@@ -914,7 +963,8 @@ index 0000000..9e38f73
 +    var sounds    by remember { mutableStateOf<List<Sound>>(emptyList()) }
 +    var loading   by remember { mutableStateOf(true) }
 +    var failed    by remember { mutableStateOf(false) }
-+    var savedIds  by remember { mutableStateOf<Set<String>>(emptySet()) }
++    var savedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
++    var savedList by remember { mutableStateOf<List<MusicTrack>>(emptyList()) }
 +    var reloadKey by remember { mutableIntStateOf(0) }
 +    var showNew   by remember { mutableStateOf(false) }
 +    var deleting  by remember { mutableStateOf<Sound?>(null) }
@@ -924,14 +974,15 @@ index 0000000..9e38f73
 +        val q = query.trim()
 +        if (q.isNotEmpty()) delay(400)
 +        try {
++            savedList = emptyList()
 +            sounds = when {
 +                q.length >= 2 -> SoundRepository.search(q)
 +                q.isNotEmpty() -> emptyList()
 +                tab == 0 -> SoundRepository.popular()
-+                tab == 1 -> SoundRepository.saved(myUid)
++                tab == 1 -> { savedList = SoundRepository.savedTracks(myUid); emptyList() }
 +                else     -> SoundRepository.mine(myUid).sortedByDescending { it.usageCount }
 +            }
-+            if (myUid.isNotEmpty()) savedIds = SoundRepository.savedIds(myUid)
++            if (myUid.isNotEmpty()) savedKeys = SoundRepository.savedKeys(myUid)
 +            failed = false
 +        } catch (e: CancellationException) {
 +            throw e
@@ -1003,6 +1054,12 @@ index 0000000..9e38f73
 +                    modifier = Modifier.align(Alignment.Center).size(28.dp), color = Primary, strokeWidth = 2.5.dp,
 +                )
 +                failed -> CenterHint(if (ku) "Girêdan têk çû. Dîsa biceribîne." else "Bağlantı hatası. Tekrar dene.", isError = true)
++                tab == 1 && query.isBlank() && savedList.isNotEmpty() -> LazyColumn(modifier = Modifier.fillMaxSize()) {
++                    items(savedList, key = { it.key }) { t ->
++                        MusicTrackRow(track = t, ku = ku, onPick = { MusicPlayerManager.stop(); onPick(t) })
++                        HorizontalDivider(color = Divider, thickness = 0.5.dp)
++                    }
++                }
 +                sounds.isEmpty() -> CenterHint(
 +                    when {
 +                        query.isNotBlank() -> if (ku) "Encam nehat dîtin" else "Sonuç bulunamadı"
@@ -1016,15 +1073,16 @@ index 0000000..9e38f73
 +                        SoundRow(
 +                            sound   = s,
 +                            ku      = ku,
-+                            isSaved = s.id in savedIds,
++                            isSaved = "sound:${s.id}" in savedKeys,
 +                            isMine  = s.uid == myUid && myUid.isNotEmpty(),
 +                            onPick  = { MusicPlayerManager.stop(); onPick(s.toTrack()) },
 +                            onSave  = {
-+                                val now = s.id !in savedIds
-+                                savedIds = if (now) savedIds + s.id else savedIds - s.id
++                                val k = "sound:${s.id}"
++                                val now = k !in savedKeys
++                                savedKeys = if (now) savedKeys + k else savedKeys - k
 +                                scope.launch {
-+                                    try { SoundRepository.setSaved(myUid, s.id, now) } catch (e: CancellationException) { throw e }
-+                                    catch (e: Exception) { savedIds = if (now) savedIds - s.id else savedIds + s.id }
++                                    try { SoundRepository.setSaved(myUid, s.toTrack(), now) } catch (e: CancellationException) { throw e }
++                                    catch (e: Exception) { savedKeys = if (now) savedKeys - k else savedKeys + k }
 +                                }
 +                            },
 +                            onDelete = { deleting = s },
@@ -1302,7 +1360,6 @@ index 0000000..9e38f73
 +    var picked    by remember { mutableStateOf<SoundRepository.PickedAudio?>(null) }
 +    var range     by remember { mutableStateOf(0f..30f) }
 +    var title     by remember { mutableStateOf("") }
-+    var rights    by remember { mutableStateOf(false) }
 +    var uploading by remember { mutableStateOf(false) }
 +    var phase     by remember { mutableStateOf("") }
 +    var progress  by remember { mutableStateOf(0f) }
@@ -1424,20 +1481,6 @@ index 0000000..9e38f73
 +                    ),
 +                    modifier = Modifier.fillMaxWidth(),
 +                )
-+                Row(
-+                    modifier = Modifier.fillMaxWidth().clickable(enabled = !uploading) { rights = !rights },
-+                    verticalAlignment = Alignment.CenterVertically,
-+                ) {
-+                    Checkbox(
-+                        checked = rights, onCheckedChange = { rights = it }, enabled = !uploading,
-+                        colors = CheckboxDefaults.colors(checkedColor = Primary),
-+                    )
-+                    Text(
-+                        if (ku) "Mafê min ê vî dengî heye an destûra min heye. Dibe ku dengên li dijî qaîdeyan werin jêbirin."
-+                        else    "Bu sesi yükleme hakkım var veya izin aldım. Kurallara aykırı sesler kaldırılabilir.",
-+                        color = Muted, fontSize = 12.sp,
-+                    )
-+                }
 +                if (uploading) {
 +                    Text(phase, color = Muted, fontSize = 12.sp)
 +                    LinearProgressIndicator(progress = { progress }, color = Primary, modifier = Modifier.fillMaxWidth())
@@ -1447,7 +1490,7 @@ index 0000000..9e38f73
 +        },
 +        confirmButton = {
 +            TextButton(
-+                enabled = picked != null && title.isNotBlank() && rights && !uploading,
++                enabled = picked != null && title.isNotBlank() && !uploading,
 +                onClick = {
 +                    val a = picked ?: return@TextButton
 +                    MusicPlayerManager.stopIfKey(key)
@@ -1504,10 +1547,18 @@ index 0000000..9e38f73
 +    }
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
-index cc9a402..4704fbe 100644
+index cc9a402..6621785 100644
 --- a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
 +++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
-@@ -32,6 +32,10 @@ import androidx.compose.runtime.*
+@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
+ import androidx.compose.foundation.text.KeyboardOptions
+ import androidx.compose.foundation.text.BasicTextField
+ import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.MusicNote
+ import androidx.compose.material.icons.filled.Delete
+ import androidx.compose.material.icons.automirrored.filled.Send
+ import androidx.compose.material.icons.automirrored.filled.ArrowBack
+@@ -32,6 +33,10 @@ import androidx.compose.runtime.*
  import java.net.URLEncoder
  import com.heftreng.app.util.LinkPreviewUtil
  import com.heftreng.app.ui.component.LinkPreviewCard
@@ -1518,7 +1569,7 @@ index cc9a402..4704fbe 100644
  import androidx.compose.ui.Alignment
  import androidx.compose.ui.Modifier
  import androidx.compose.ui.focus.onFocusEvent
-@@ -295,6 +299,10 @@ fun FeedScreen(
+@@ -295,6 +300,19 @@ fun FeedScreen(
      var inlineImageUri    by remember { mutableStateOf<Uri?>(null) }
      var inlineLinkPreview by remember { mutableStateOf<com.heftreng.app.util.LinkPreview?>(null) }
      var inlineLinkLoading by remember { mutableStateOf(false) }
@@ -1526,10 +1577,19 @@ index cc9a402..4704fbe 100644
 +    var inlineMusic       by remember { mutableStateOf<MusicTrack?>(null) }
 +    var showMusicPicker   by remember { mutableStateOf(false) }
 +    var editingMusic      by remember { mutableStateOf(false) }   // true: seçili şarkının sadece kısmını değiştir
++    // Ses sayfasından "Bu sesi kullan": parça yeni gönderiye eklenip yazma penceresi açılır
++    val pendingMusic by com.heftreng.app.util.MusicDraft.pending.collectAsState()
++    LaunchedEffect(pendingMusic) {
++        pendingMusic?.let { t ->
++            inlineMusic = com.heftreng.app.util.MusicRepository.sanitize(t) ?: t
++            showComposeDialog = true
++            com.heftreng.app.util.MusicDraft.pending.value = null
++        }
++    }
      // Inline metin değişince link tespit et
      // Link tespiti — mention LaunchedEffect ile çakışmaması için ayrı key kullan
      LaunchedEffect(inlineText.length) {
-@@ -496,6 +504,7 @@ fun FeedScreen(
+@@ -496,6 +514,7 @@ fun FeedScreen(
                                                      bookName   = inlineQuote?.bookName ?: "",
                                                      coverImg   = inlineQuote?.coverImg ?: "",
                                                      context    = context,
@@ -1537,7 +1597,7 @@ index cc9a402..4704fbe 100644
                                                  )
                                              } else {
                                                  vm.createPost(
-@@ -512,6 +521,7 @@ fun FeedScreen(
+@@ -512,6 +531,7 @@ fun FeedScreen(
                                                      linkDesc   = inlineLinkPreview?.desc ?: "",
                                                      linkImage  = inlineLinkPreview?.image ?: "",
                                                      linkType   = inlineLinkPreview?.type ?: "",
@@ -1545,7 +1605,7 @@ index cc9a402..4704fbe 100644
                                                  )
                                              }
                                              inlineText          = ""
-@@ -521,6 +531,7 @@ fun FeedScreen(
+@@ -521,6 +541,7 @@ fun FeedScreen(
                                              inlineImageUri      = null
                                              inlineMentionedUids = emptyList()
                                              inlineLinkPreview   = null
@@ -1553,7 +1613,7 @@ index cc9a402..4704fbe 100644
                                              vm.clearMentionSuggestions()
                                              com.heftreng.app.util.DraftManager.clear(context)
                                              showComposeDialog = false
-@@ -633,6 +644,18 @@ fun FeedScreen(
+@@ -633,6 +654,18 @@ fun FeedScreen(
                                  )
                              }
                          }
@@ -1572,7 +1632,7 @@ index cc9a402..4704fbe 100644
                          // ── Görsel önizleme ─────────────────────────────
                          if (inlineImageUri != null) {
                              item {
-@@ -721,6 +744,15 @@ fun FeedScreen(
+@@ -721,6 +754,15 @@ fun FeedScreen(
                                      }
                                  }
  
@@ -1588,7 +1648,7 @@ index cc9a402..4704fbe 100644
                                  Spacer(Modifier.weight(1f))
                                  Text(
                                      "${inlineText.length}/1000",
-@@ -736,6 +768,15 @@ fun FeedScreen(
+@@ -736,6 +778,15 @@ fun FeedScreen(
      }
  
      
@@ -1604,7 +1664,51 @@ index cc9a402..4704fbe 100644
      if (showInlineQuote) {
          QuoteDialog(
              initialText   = inlineQuote?.text ?: "",
-@@ -2288,6 +2329,17 @@ fun PostCard(
+@@ -1005,6 +1056,7 @@ fun FeedScreen(
+                             vm.toggleSave(post)
+                         },
+                         onProfile = { navController.navigate(Screen.Profile.go(post.uid)) },
++                        onTapMusic = { prov, id -> navController.navigate(Screen.Music.go(prov, id)) },
+                         onComment = { navController.navigate(Screen.PostDetail.go(post.id)) },
+                         onShare   = {
+                             if (post.isRepostedByMe) showUnrepostConfirm = true
+@@ -1753,6 +1805,7 @@ fun PostCard(
+     onTapBook    : ((String) -> Unit)? = null,
+     onTapRepost  : ((postId: String, type: String) -> Unit)? = null,
+     onTapHashtag : ((postId: String) -> Unit)? = null,
++    onTapMusic   : ((provider: String, trackId: String) -> Unit)? = null,
+     onTapMention : ((uid: String) -> Unit)? = null,
+     onReport     : (() -> Unit)? = null,
+     onBlock      : (() -> Unit)? = null,
+@@ -1874,6 +1927,27 @@ fun PostCard(
+                             Text(postTimeAgo(post.ts.seconds, ku), color = Muted, fontSize = 12.sp)
+                         }
+                     }
++                    // Instagram gibi: adın hemen altında tıklanabilir ses satırı
++                    if (post.musicTrackId.isNotBlank() && post.musicProvider.isNotBlank() && post.musicTitle.isNotBlank()) {
++                        Row(
++                            verticalAlignment     = Alignment.CenterVertically,
++                            horizontalArrangement = Arrangement.spacedBy(4.dp),
++                            modifier = Modifier
++                                .padding(top = 2.dp)
++                                .clip(RoundedCornerShape(6.dp))
++                                .clickable(enabled = onTapMusic != null) { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
++                        ) {
++                            Icon(
++                                androidx.compose.material.icons.Icons.Filled.MusicNote, null,
++                                tint = Primary, modifier = Modifier.size(12.dp),
++                            )
++                            Text(
++                                post.musicTitle + if (post.musicArtist.isNotBlank()) "  ·  ${post.musicArtist}" else "",
++                                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium,
++                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
++                            )
++                        }
++                    }
+                 }
+             }
+             Box {
+@@ -2288,6 +2362,17 @@ fun PostCard(
                      modifier  = Modifier.padding(bottom = 8.dp),
                  )
              }
@@ -1622,6 +1726,306 @@ index cc9a402..4704fbe 100644
          }
  
          // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────
+diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt
+new file mode 100644
+index 0000000..9f79fd7
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/MusicDetailScreen.kt
+@@ -0,0 +1,294 @@
++package com.heftreng.app.ui.screens.feed
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.automirrored.filled.ArrowBack
++import androidx.compose.material.icons.filled.Bookmark
++import androidx.compose.material.icons.filled.BookmarkBorder
++import androidx.compose.material.icons.filled.MusicNote
++import androidx.compose.material.icons.filled.Pause
++import androidx.compose.material.icons.filled.PlayArrow
++import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.HorizontalDivider
++import androidx.compose.material3.Icon
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.OutlinedButton
++import androidx.compose.material3.Scaffold
++import androidx.compose.material3.Text
++import androidx.compose.material3.TopAppBar
++import androidx.compose.material3.TopAppBarDefaults
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.hilt.navigation.compose.hiltViewModel
++import androidx.navigation.NavController
++import coil.compose.AsyncImage
++import com.google.firebase.auth.FirebaseAuth
++import com.google.firebase.firestore.FirebaseFirestore
++import com.heftreng.app.data.model.Post
++import com.heftreng.app.navigation.Screen
++import com.heftreng.app.ui.component.ConnectedPostCard
++import com.heftreng.app.ui.theme.Background
++import com.heftreng.app.ui.theme.Divider
++import com.heftreng.app.ui.theme.Muted
++import com.heftreng.app.ui.theme.OnBackground
++import com.heftreng.app.ui.theme.Primary
++import com.heftreng.app.ui.theme.SurfaceVar
++import com.heftreng.app.util.MusicDraft
++import com.heftreng.app.util.MusicPlayerManager
++import com.heftreng.app.util.MusicRepository
++import com.heftreng.app.util.MusicTrack
++import com.heftreng.app.util.Sound
++import com.heftreng.app.util.SoundRepository
++import com.heftreng.app.util.musicTrack
++import com.heftreng.app.viewmodel.FeedViewModel
++import com.heftreng.app.viewmodel.SettingsViewModel
++import com.heftreng.app.viewmodel.SocialViewModel
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.tasks.await
++
++/**
++ * Instagram'daki "ses sayfası": parçanın kapağı/adı, dinleme, kaydet, "Bu sesi kullan"
++ * ve bu sesi kullanan gönderiler. Gönderide ad altındaki ses satırına dokununca açılır.
++ */
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++fun MusicDetailScreen(
++    navController : NavController,
++    provider      : String,
++    trackId       : String,
++    feedVm        : FeedViewModel     = hiltViewModel(),
++    socialVm      : SocialViewModel   = hiltViewModel(),
++    settingsVm    : SettingsViewModel = hiltViewModel(),
++) {
++    val language by settingsVm.language.collectAsState()
++    val ku      = language == "ku"
++    val context = LocalContext.current
++    val scope   = rememberCoroutineScope()
++    val myUid   = remember { FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
++    val key     = "detail:$provider:$trackId"
++
++    var loading   by remember { mutableStateOf(true) }
++    var track     by remember { mutableStateOf<MusicTrack?>(null) }
++    var sound     by remember { mutableStateOf<Sound?>(null) }
++    var removed   by remember { mutableStateOf(false) }
++    var posts     by remember { mutableStateOf<List<Post>>(emptyList()) }
++    var saved     by remember { mutableStateOf(false) }
++
++    val play by remember(key) {
++        MusicPlayerManager.state
++            .map { if (it.key == key) it else MusicPlayerManager.PlayState() }
++            .distinctUntilChanged()
++    }.collectAsState(initial = MusicPlayerManager.PlayState())
++
++    LaunchedEffect(provider, trackId) {
++        loading = true
++        try {
++            val snap = FirebaseFirestore.getInstance().collection("feed")
++                .whereEqualTo("musicProvider", provider)
++                .whereEqualTo("musicTrackId", trackId)
++                .limit(40).get().await()
++            posts = snap.documents
++                .mapNotNull { with(feedVm) { it.toPost() } }
++                .filter { it.moderationStatus != "removed" }
++                .sortedByDescending { it.ts?.seconds ?: 0L }
++
++            var t = posts.firstNotNullOfOrNull { it.musicTrack() }
++            if (provider == MusicRepository.PROVIDER_SOUND) {
++                val s = SoundRepository.get(trackId)
++                sound = s
++                if (s != null) t = s.toTrack() else removed = true
++            }
++            track = t
++            if (myUid.isNotBlank() && t != null) saved = "${t.provider}:${t.trackId}" in SoundRepository.savedKeys(myUid)
++        } catch (e: CancellationException) {
++            throw e
++        } catch (_: Exception) {
++        }
++        loading = false
++    }
++
++    DisposableEffect(key) { onDispose { MusicPlayerManager.stopIfKey(key) } }
++
++    Scaffold(
++        containerColor = Background,
++        topBar = {
++            TopAppBar(
++                title = { Text(if (ku) "Deng" else "Ses", color = OnBackground, fontWeight = FontWeight.SemiBold, fontSize = 17.sp) },
++                navigationIcon = {
++                    IconButton(onClick = { navController.popBackStack() }) {
++                        Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = OnBackground)
++                    }
++                },
++                colors = TopAppBarDefaults.topAppBarColors(containerColor = Background),
++            )
++        },
++    ) { padding ->
++        val t = track
++        when {
++            loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
++                CircularProgressIndicator(color = Primary)
++            }
++            t == null -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
++                Text(
++                    if (ku) "Ev deng nema heye" else "Bu ses artık mevcut değil",
++                    color = Muted, fontSize = 15.sp,
++                )
++            }
++            else -> LazyColumn(
++                modifier       = Modifier.fillMaxSize().padding(padding),
++                contentPadding = PaddingValues(bottom = 80.dp),
++            ) {
++                item {
++                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
++                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
++                            Box(
++                                modifier = Modifier.size(96.dp).clip(RoundedCornerShape(14.dp)).background(Primary.copy(alpha = 0.15f)),
++                                contentAlignment = Alignment.Center,
++                            ) {
++                                if (t.coverUrl.isNotBlank()) {
++                                    AsyncImage(model = t.coverUrl, contentDescription = null,
++                                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
++                                } else {
++                                    Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(40.dp))
++                                }
++                            }
++                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
++                                Text(t.title, color = OnBackground, fontSize = 18.sp, fontWeight = FontWeight.Bold,
++                                    maxLines = 3, overflow = TextOverflow.Ellipsis)
++                                Text(t.artist.ifBlank { "—" }, color = Muted, fontSize = 14.sp,
++                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
++                                val count = sound?.usageCount?.toInt()?.coerceAtLeast(posts.size) ?: posts.size
++                                Text(
++                                    "$count " + if (ku) "post" else "gönderi",
++                                    color = Muted, fontSize = 13.sp,
++                                )
++                            }
++                            Box(
++                                modifier = Modifier.size(52.dp).clip(CircleShape).background(Primary),
++                                contentAlignment = Alignment.Center,
++                            ) {
++                                IconButton(onClick = {
++                                    val clip = if (t.isFull) t.copy(startMs = 0, durationMs = MusicRepository.MAX_CLIP_MS)
++                                               else t.copy(startMs = 0, durationMs = 0)
++                                    MusicPlayerManager.toggle(context, clip, key)
++                                }) {
++                                    when {
++                                        play.loading   -> CircularProgressIndicator(Modifier.size(22.dp), color = androidx.compose.ui.graphics.Color.White, strokeWidth = 2.dp)
++                                        play.isPlaying -> Icon(Icons.Default.Pause, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(28.dp))
++                                        else           -> Icon(Icons.Default.PlayArrow, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(30.dp))
++                                    }
++                                }
++                            }
++                        }
++                        if (play.failed) {
++                            Text(if (ku) "Ev deng nayê lêdan" else "Ses oynatılamıyor", color = com.heftreng.app.ui.theme.Error, fontSize = 12.sp)
++                        }
++                        if (removed) {
++                            Text(
++                                if (ku) "Ev deng ji aliyê xwediyê wê hat jêbirin."
++                                else    "Bu ses sahibi tarafından silinmiş. Eski gönderilerde çalmayabilir.",
++                                color = Muted, fontSize = 12.sp,
++                            )
++                        }
++                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
++                            OutlinedButton(
++                                onClick = {
++                                    val now = !saved
++                                    saved = now
++                                    scope.launch {
++                                        try { SoundRepository.setSaved(myUid, t, now) }
++                                        catch (e: CancellationException) { throw e }
++                                        catch (_: Exception) { saved = !now }
++                                    }
++                                },
++                                shape    = RoundedCornerShape(12.dp),
++                                modifier = Modifier.weight(1f),
++                            ) {
++                                Icon(if (saved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, null,
++                                    tint = if (saved) Primary else Muted, modifier = Modifier.size(18.dp))
++                                Spacer(Modifier.size(6.dp))
++                                Text(
++                                    if (saved) { if (ku) "Hat tomarkirin" else "Kaydedildi" } else { if (ku) "Tomar bike" else "Kaydet" },
++                                    color = OnBackground, fontWeight = FontWeight.SemiBold,
++                                )
++                            }
++                            Button(
++                                onClick = {
++                                    MusicPlayerManager.stop()
++                                    MusicDraft.pending.value = t
++                                    navController.navigate(Screen.Feed.route) {
++                                        popUpTo(Screen.Feed.route) { inclusive = false }
++                                        launchSingleTop = true
++                                    }
++                                },
++                                enabled  = !removed,
++                                shape    = RoundedCornerShape(12.dp),
++                                colors   = ButtonDefaults.buttonColors(containerColor = Primary),
++                                modifier = Modifier.weight(1f),
++                            ) {
++                                Text(if (ku) "Vê dengê bi kar bîne" else "Bu sesi kullan",
++                                    color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold)
++                            }
++                        }
++                    }
++                    HorizontalDivider(color = Divider, thickness = 0.5.dp)
++                }
++                if (posts.isEmpty()) {
++                    item {
++                        Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
++                            Text(if (ku) "Hê post tune" else "Henüz bu sesi kullanan gönderi yok", color = Muted, fontSize = 14.sp)
++                        }
++                    }
++                } else {
++                    items(posts, key = { it.id }) { post ->
++                        ConnectedPostCard(
++                            post          = post,
++                            navController = navController,
++                            feedVm        = feedVm,
++                            socialVm      = socialVm,
++                            language      = language,
++                        )
++                        HorizontalDivider(color = Divider, thickness = 0.5.dp)
++                    }
++                }
++            }
++        }
++    }
++}
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
 index e993bbf..6261e2b 100644
 --- a/app/src/main/java/com/heftreng/app/ui/screens/feed/SavedPostsScreen.kt
@@ -1854,6 +2258,20 @@ index 0000000..2a460a5
 +            try { extractor.release() } catch (_: Exception) {}
 +        }
 +    }
++}
+diff --git a/app/src/main/java/com/heftreng/app/util/MusicDraft.kt b/app/src/main/java/com/heftreng/app/util/MusicDraft.kt
+new file mode 100644
+index 0000000..f9774f6
+--- /dev/null
++++ b/app/src/main/java/com/heftreng/app/util/MusicDraft.kt
+@@ -0,0 +1,8 @@
++package com.heftreng.app.util
++
++import kotlinx.coroutines.flow.MutableStateFlow
++
++/** "Bu sesi kullan" ile ses sayfasından akışa taşınan, yeni gönderide kullanılacak parça. */
++object MusicDraft {
++    val pending = MutableStateFlow<MusicTrack?>(null)
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt b/app/src/main/java/com/heftreng/app/util/MusicPlayerManager.kt
 new file mode 100644
@@ -2109,10 +2527,10 @@ index 0000000..3438c12
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/MusicRepository.kt b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
 new file mode 100644
-index 0000000..bc51db5
+index 0000000..59a8438
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/MusicRepository.kt
-@@ -0,0 +1,329 @@
+@@ -0,0 +1,332 @@
 +package com.heftreng.app.util
 +
 +import android.util.Log
@@ -2286,18 +2704,21 @@ index 0000000..bc51db5
 +            val itunes = async { safe { searchItunes(q) } }
 +            val deezer = async { safe { searchDeezer(q) } }
 +            val audius = async { safe { searchAudius(q) } }
++            val own    = async { safe { SoundRepository.search(q).map { it.toTrack() } } }
 +            val a = itunes.await()
 +            val b = deezer.await()
 +            val c = audius.await()
-+            if (a == null && b == null && c == null) throw IOException("music search failed")
++            val u = own.await()
++            if (a == null && b == null && c == null && u == null) throw IOException("music search failed")
 +
 +            val first  = a.orEmpty()
 +            val second = b.orEmpty()
 +            val third  = c.orEmpty()
++            val mine   = u.orEmpty()
 +            val out  = ArrayList<MusicTrack>()
 +            val seen = HashSet<String>()
-+            for (i in 0 until maxOf(first.size, second.size, third.size)) {
-+                for (t in listOfNotNull(first.getOrNull(i), second.getOrNull(i), third.getOrNull(i))) {
++            for (i in 0 until maxOf(first.size, second.size, third.size, mine.size)) {
++                for (t in listOfNotNull(mine.getOrNull(i), first.getOrNull(i), second.getOrNull(i), third.getOrNull(i))) {
 +                    val sig = normalize(t.title) + "|" + normalize(t.artist)
 +                    if (seen.add(sig)) out.add(t)
 +                }
@@ -2470,10 +2891,10 @@ index 0000000..d0ec8bc
 +}
 diff --git a/app/src/main/java/com/heftreng/app/util/SoundRepository.kt b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
 new file mode 100644
-index 0000000..bcb53ca
+index 0000000..1df819d
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/util/SoundRepository.kt
-@@ -0,0 +1,274 @@
+@@ -0,0 +1,299 @@
 +package com.heftreng.app.util
 +
 +import android.content.Context
@@ -2569,32 +2990,57 @@ index 0000000..bcb53ca
 +            .documents.mapNotNull { it.toSound() }
 +    }
 +
-+    suspend fun saved(uid: String): List<Sound> = query {
-+        val ids = db.collection("soundSaves").whereEqualTo("uid", uid).limit(100).get().await()
-+            .documents.mapNotNull { it.getString("soundId") }
-+        // whereIn en çok 30 değer alır
-+        ids.chunked(30).flatMap { chunk ->
-+            db.collection("sounds").whereIn(com.google.firebase.firestore.FieldPath.documentId(), chunk)
-+                .get().await().documents.mapNotNull { it.toSound() }
-+        }
-+    }
-+
-+    suspend fun savedIds(uid: String): Set<String> = query {
-+        db.collection("soundSaves").whereEqualTo("uid", uid).limit(300).get().await()
-+            .documents.mapNotNull { it.getString("soundId") }.toSet()
-+    }
-+
 +    private suspend fun <T> query(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 +
-+    // ── Kaydet / kaldır ───────────────────────────────────────────────────────
++    // ── Kaydet / kaldır (tüm sağlayıcılar: musicSaves) ───────────────────────
 +
-+    suspend fun setSaved(uid: String, soundId: String, saved: Boolean) = withContext(Dispatchers.IO) {
-+        val ref = db.collection("soundSaves").document("${uid}_$soundId")
++    private fun saveDocId(uid: String, t: MusicTrack) = "${uid}_${t.provider}_${t.trackId}"
++
++    suspend fun setSaved(uid: String, track: MusicTrack, saved: Boolean) = withContext(Dispatchers.IO) {
++        val ref = db.collection("musicSaves").document(saveDocId(uid, track))
 +        if (saved) {
-+            ref.set(mapOf("uid" to uid, "soundId" to soundId, "createdAt" to FieldValue.serverTimestamp())).await()
++            ref.set(
++                mapOf(
++                    "uid" to uid, "provider" to track.provider, "trackId" to track.trackId,
++                    "title" to track.title.take(120), "artist" to track.artist.take(120),
++                    "coverUrl" to track.coverUrl, "previewUrl" to track.previewUrl,
++                    "totalMs" to track.totalMs, "createdAt" to FieldValue.serverTimestamp(),
++                )
++            ).await()
 +        } else {
 +            ref.delete().await()
 +        }
++    }
++
++    /** Kaydedilen parçaların anahtarları ("provider:trackId"). */
++    suspend fun savedKeys(uid: String): Set<String> = query {
++        db.collection("musicSaves").whereEqualTo("uid", uid).limit(300).get().await()
++            .documents.mapNotNull {
++                val p = it.getString("provider").orEmpty(); val id = it.getString("trackId").orEmpty()
++                if (p.isNotBlank() && id.isNotBlank()) "$p:$id" else null
++            }.toSet()
++    }
++
++    suspend fun savedTracks(uid: String): List<MusicTrack> = query {
++        db.collection("musicSaves").whereEqualTo("uid", uid).limit(200).get().await()
++            .documents.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }
++            .mapNotNull { d ->
++                MusicRepository.sanitize(
++                    MusicTrack(
++                        provider   = d.getString("provider").orEmpty(),
++                        trackId    = d.getString("trackId").orEmpty(),
++                        title      = d.getString("title").orEmpty(),
++                        artist     = d.getString("artist").orEmpty(),
++                        coverUrl   = d.getString("coverUrl").orEmpty(),
++                        previewUrl = d.getString("previewUrl").orEmpty(),
++                        totalMs    = (d.getLong("totalMs") ?: MusicRepository.PREVIEW_MS.toLong()).toInt(),
++                    )
++                )
++            }
++    }
++
++    suspend fun get(id: String): Sound? = query {
++        db.collection("sounds").document(id).get().await().takeIf { it.exists() }?.toSound()
 +    }
 +
 +    // ── Kullanım sayacı ───────────────────────────────────────────────────────
@@ -2876,10 +3322,10 @@ index 558f314..ecf6e38 100644
                              quoteText     = (quoteObj?.get("text")   as? String) ?: fd["quoteText"]  as? String ?: "",
                              bookName      = (quoteObj?.get("book")   as? String) ?: fd["bookName"]   as? String ?: "",
 diff --git a/firestore.rules b/firestore.rules
-index e8e08b1..d95744a 100644
+index e8e08b1..f0430a6 100644
 --- a/firestore.rules
 +++ b/firestore.rules
-@@ -256,6 +256,29 @@ service cloud.firestore {
+@@ -256,6 +256,35 @@ service cloud.firestore {
        allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
        allow delete: if isAuth() && resource.data.uid == request.auth.uid;
      }
@@ -2899,6 +3345,12 @@ index e8e08b1..d95744a 100644
 +                        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'titleLower']))
 +                      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usageCount'])
 +                        && request.resource.data.usageCount == resource.data.usageCount + 1));
++      allow delete: if isAuth() && resource.data.uid == request.auth.uid;
++    }
++    // Kaydedilen sesler (tüm sağlayıcılar): yalnızca sahibi okur/yazar
++    match /musicSaves/{saveId} {
++      allow read:   if isAuth() && resource.data.uid == request.auth.uid;
++      allow create: if isVerified() && notBanned() && request.resource.data.uid == request.auth.uid;
 +      allow delete: if isAuth() && resource.data.uid == request.auth.uid;
 +    }
 +    match /soundSaves/{saveId} {

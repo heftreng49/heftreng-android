@@ -93,32 +93,57 @@ object SoundRepository {
             .documents.mapNotNull { it.toSound() }
     }
 
-    suspend fun saved(uid: String): List<Sound> = query {
-        val ids = db.collection("soundSaves").whereEqualTo("uid", uid).limit(100).get().await()
-            .documents.mapNotNull { it.getString("soundId") }
-        // whereIn en çok 30 değer alır
-        ids.chunked(30).flatMap { chunk ->
-            db.collection("sounds").whereIn(com.google.firebase.firestore.FieldPath.documentId(), chunk)
-                .get().await().documents.mapNotNull { it.toSound() }
-        }
-    }
-
-    suspend fun savedIds(uid: String): Set<String> = query {
-        db.collection("soundSaves").whereEqualTo("uid", uid).limit(300).get().await()
-            .documents.mapNotNull { it.getString("soundId") }.toSet()
-    }
-
     private suspend fun <T> query(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
 
-    // ── Kaydet / kaldır ───────────────────────────────────────────────────────
+    // ── Kaydet / kaldır (tüm sağlayıcılar: musicSaves) ───────────────────────
 
-    suspend fun setSaved(uid: String, soundId: String, saved: Boolean) = withContext(Dispatchers.IO) {
-        val ref = db.collection("soundSaves").document("${uid}_$soundId")
+    private fun saveDocId(uid: String, t: MusicTrack) = "${uid}_${t.provider}_${t.trackId}"
+
+    suspend fun setSaved(uid: String, track: MusicTrack, saved: Boolean) = withContext(Dispatchers.IO) {
+        val ref = db.collection("musicSaves").document(saveDocId(uid, track))
         if (saved) {
-            ref.set(mapOf("uid" to uid, "soundId" to soundId, "createdAt" to FieldValue.serverTimestamp())).await()
+            ref.set(
+                mapOf(
+                    "uid" to uid, "provider" to track.provider, "trackId" to track.trackId,
+                    "title" to track.title.take(120), "artist" to track.artist.take(120),
+                    "coverUrl" to track.coverUrl, "previewUrl" to track.previewUrl,
+                    "totalMs" to track.totalMs, "createdAt" to FieldValue.serverTimestamp(),
+                )
+            ).await()
         } else {
             ref.delete().await()
         }
+    }
+
+    /** Kaydedilen parçaların anahtarları ("provider:trackId"). */
+    suspend fun savedKeys(uid: String): Set<String> = query {
+        db.collection("musicSaves").whereEqualTo("uid", uid).limit(300).get().await()
+            .documents.mapNotNull {
+                val p = it.getString("provider").orEmpty(); val id = it.getString("trackId").orEmpty()
+                if (p.isNotBlank() && id.isNotBlank()) "$p:$id" else null
+            }.toSet()
+    }
+
+    suspend fun savedTracks(uid: String): List<MusicTrack> = query {
+        db.collection("musicSaves").whereEqualTo("uid", uid).limit(200).get().await()
+            .documents.sortedByDescending { it.getTimestamp("createdAt")?.seconds ?: 0L }
+            .mapNotNull { d ->
+                MusicRepository.sanitize(
+                    MusicTrack(
+                        provider   = d.getString("provider").orEmpty(),
+                        trackId    = d.getString("trackId").orEmpty(),
+                        title      = d.getString("title").orEmpty(),
+                        artist     = d.getString("artist").orEmpty(),
+                        coverUrl   = d.getString("coverUrl").orEmpty(),
+                        previewUrl = d.getString("previewUrl").orEmpty(),
+                        totalMs    = (d.getLong("totalMs") ?: MusicRepository.PREVIEW_MS.toLong()).toInt(),
+                    )
+                )
+            }
+    }
+
+    suspend fun get(id: String): Sound? = query {
+        db.collection("sounds").document(id).get().await().takeIf { it.exists() }?.toSound()
     }
 
     // ── Kullanım sayacı ───────────────────────────────────────────────────────

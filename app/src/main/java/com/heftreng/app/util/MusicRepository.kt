@@ -171,18 +171,21 @@ object MusicRepository {
             val itunes = async { safe { searchItunes(q) } }
             val deezer = async { safe { searchDeezer(q) } }
             val audius = async { safe { searchAudius(q) } }
+            val own    = async { safe { SoundRepository.search(q).map { it.toTrack() } } }
             val a = itunes.await()
             val b = deezer.await()
             val c = audius.await()
-            if (a == null && b == null && c == null) throw IOException("music search failed")
+            val u = own.await()
+            if (a == null && b == null && c == null && u == null) throw IOException("music search failed")
 
             val first  = a.orEmpty()
             val second = b.orEmpty()
             val third  = c.orEmpty()
+            val mine   = u.orEmpty()
             val out  = ArrayList<MusicTrack>()
             val seen = HashSet<String>()
-            for (i in 0 until maxOf(first.size, second.size, third.size)) {
-                for (t in listOfNotNull(first.getOrNull(i), second.getOrNull(i), third.getOrNull(i))) {
+            for (i in 0 until maxOf(first.size, second.size, third.size, mine.size)) {
+                for (t in listOfNotNull(mine.getOrNull(i), first.getOrNull(i), second.getOrNull(i), third.getOrNull(i))) {
                     val sig = normalize(t.title) + "|" + normalize(t.artist)
                     if (seen.add(sig)) out.add(t)
                 }

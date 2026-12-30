@@ -674,7 +674,7 @@ internal fun CenterHint(text: String, isError: Boolean = false) {
 }
 
 @Composable
-private fun MusicTrackRow(
+internal fun MusicTrackRow(
     track  : MusicTrack,
     ku     : Boolean,
     onPick : () -> Unit,
@@ -724,10 +724,15 @@ private fun MusicTrackRow(
                 overflow   = TextOverflow.Ellipsis,
             )
             Text(
-                track.artist + if (track.isFull) {
-                    "  ·  " + (if (ku) "Stranê temam" else "Tam şarkı") +
-                        " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
-                } else "",
+                track.artist + when {
+                    track.provider == MusicRepository.PROVIDER_SOUND ->
+                        "  ·  " + (if (ku) "Dengê bikarhêner" else "Kullanıcı sesi") +
+                            " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
+                    track.isFull ->
+                        "  ·  " + (if (ku) "Stranê temam" else "Tam şarkı") +
+                            " " + "%d:%02d".format(track.totalMs / 60000, (track.totalMs / 1000) % 60)
+                    else -> ""
+                },
                 color    = Muted,
                 fontSize = 12.sp,
                 maxLines = 1,
