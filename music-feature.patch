@@ -66,10 +66,10 @@ index 8325a34..848167f 100644
                  navController.navigate("author_detail/${post.libraryAuthorId}")
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
 new file mode 100644
-index 0000000..8393ac3
+index 0000000..8ac20b2
 --- /dev/null
 +++ b/app/src/main/java/com/heftreng/app/ui/component/MusicCompose.kt
-@@ -0,0 +1,780 @@
+@@ -0,0 +1,853 @@
 +package com.heftreng.app.ui.component
 +
 +import androidx.compose.foundation.background
@@ -850,6 +850,79 @@ index 0000000..8393ac3
 +        }
 +    }
 +}
++
++/**
++ * Instagram tarzı: kullanıcı adının hemen altındaki ses satırı.
++ * Başındaki düğme çalar/duraklatır; satırın kalanına dokununca ses sayfası açılır.
++ * Kaydırıp çıkınca ya da ekran kapanınca müzik durur.
++ */
++@Composable
++fun PostMusicLine(
++    track       : MusicTrack,
++    instanceKey : String,
++    onOpen      : () -> Unit,
++    modifier    : Modifier = Modifier,
++) {
++    val context = LocalContext.current
++    val play by remember(instanceKey) {
++        MusicPlayerManager.state
++            .map { if (it.key == instanceKey) it else MusicPlayerManager.PlayState() }
++            .distinctUntilChanged()
++    }.collectAsState(initial = MusicPlayerManager.PlayState())
++
++    androidx.compose.runtime.DisposableEffect(instanceKey) {
++        onDispose { MusicPlayerManager.stopIfKey(instanceKey) }
++    }
++
++    Column(modifier = modifier.padding(top = 4.dp)) {
++        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
++            Box(
++                modifier = Modifier
++                    .size(26.dp)
++                    .clip(CircleShape)
++                    .background(Primary.copy(alpha = 0.18f))
++                    .clickable { MusicPlayerManager.toggle(context, track, instanceKey) },
++                contentAlignment = Alignment.Center,
++            ) {
++                when {
++                    play.loading -> CircularProgressIndicator(Modifier.size(14.dp), color = Primary, strokeWidth = 2.dp)
++                    play.isPlaying -> Icon(Icons.Default.Pause, null, tint = Primary, modifier = Modifier.size(16.dp))
++                    else -> Icon(
++                        Icons.Default.PlayArrow, null,
++                        tint = if (play.failed) Error else Primary, modifier = Modifier.size(17.dp),
++                    )
++                }
++            }
++            Row(
++                modifier = Modifier
++                    .weight(1f, fill = false)
++                    .clip(RoundedCornerShape(6.dp))
++                    .clickable { onOpen() },
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(4.dp),
++            ) {
++                Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(12.dp))
++                Text(
++                    if (play.failed) "Önizleme oynatılamıyor"
++                    else track.title + if (track.artist.isNotBlank()) "  ·  ${track.artist}" else "",
++                    color    = if (play.failed) Error else Primary,
++                    fontSize = 12.sp,
++                    fontWeight = FontWeight.Medium,
++                    maxLines = 1,
++                    overflow = TextOverflow.Ellipsis,
++                )
++            }
++        }
++        if (play.isPlaying || play.progress > 0f) {
++            LinearProgressIndicator(
++                progress   = { play.progress.coerceIn(0f, 1f) },
++                color      = Primary,
++                trackColor = Primary.copy(alpha = 0.15f),
++                modifier   = Modifier.padding(top = 4.dp).fillMaxWidth(0.6f).height(2.dp),
++            )
++        }
++    }
++}
 diff --git a/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt b/app/src/main/java/com/heftreng/app/ui/component/SoundLibrary.kt
 new file mode 100644
 index 0000000..b267644
@@ -1547,7 +1620,7 @@ index 0000000..b267644
 +    }
 +}
 diff --git a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
-index cc9a402..6621785 100644
+index cc9a402..11363c8 100644
 --- a/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
 +++ b/app/src/main/java/com/heftreng/app/ui/screens/feed/FeedScreen.kt
 @@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1680,49 +1753,27 @@ index cc9a402..6621785 100644
      onTapMention : ((uid: String) -> Unit)? = null,
      onReport     : (() -> Unit)? = null,
      onBlock      : (() -> Unit)? = null,
-@@ -1874,6 +1927,27 @@ fun PostCard(
+@@ -1874,6 +1927,15 @@ fun PostCard(
                              Text(postTimeAgo(post.ts.seconds, ku), color = Muted, fontSize = 12.sp)
                          }
                      }
-+                    // Instagram gibi: adın hemen altında tıklanabilir ses satırı
-+                    if (post.musicTrackId.isNotBlank() && post.musicProvider.isNotBlank() && post.musicTitle.isNotBlank()) {
-+                        Row(
-+                            verticalAlignment     = Alignment.CenterVertically,
-+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-+                            modifier = Modifier
-+                                .padding(top = 2.dp)
-+                                .clip(RoundedCornerShape(6.dp))
-+                                .clickable(enabled = onTapMusic != null) { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
-+                        ) {
-+                            Icon(
-+                                androidx.compose.material.icons.Icons.Filled.MusicNote, null,
-+                                tint = Primary, modifier = Modifier.size(12.dp),
-+                            )
-+                            Text(
-+                                post.musicTitle + if (post.musicArtist.isNotBlank()) "  ·  ${post.musicArtist}" else "",
-+                                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-+                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-+                            )
-+                        }
++                    // Instagram gibi: adın hemen altında oynat/duraklat + ses sayfasına giden satır
++                    val headerMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl, post.musicStartMs, post.musicDurMs) { post.musicTrack() }
++                    if (headerMusic != null) {
++                        com.heftreng.app.ui.component.PostMusicLine(
++                            track       = headerMusic,
++                            instanceKey = "post:${post.id}",
++                            onOpen      = { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
++                        )
 +                    }
                  }
              }
              Box {
-@@ -2288,6 +2362,17 @@ fun PostCard(
+@@ -2288,6 +2350,7 @@ fun PostCard(
                      modifier  = Modifier.padding(bottom = 8.dp),
                  )
              }
 +
-+            // Müzik rozeti — 30 sn önizleme; görsel/link olsa da gösterilir
-+            val postMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl) { post.musicTrack() }
-+            if (postMusic != null) {
-+                PostMusicBadge(
-+                    track       = postMusic,
-+                    instanceKey = "post:${post.id}",
-+                    language    = language,
-+                    modifier    = Modifier.padding(bottom = 8.dp),
-+                )
-+            }
          }
  
          // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────

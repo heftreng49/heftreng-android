@@ -1927,26 +1927,14 @@ fun PostCard(
                             Text(postTimeAgo(post.ts.seconds, ku), color = Muted, fontSize = 12.sp)
                         }
                     }
-                    // Instagram gibi: adın hemen altında tıklanabilir ses satırı
-                    if (post.musicTrackId.isNotBlank() && post.musicProvider.isNotBlank() && post.musicTitle.isNotBlank()) {
-                        Row(
-                            verticalAlignment     = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .padding(top = 2.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(enabled = onTapMusic != null) { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
-                        ) {
-                            Icon(
-                                androidx.compose.material.icons.Icons.Filled.MusicNote, null,
-                                tint = Primary, modifier = Modifier.size(12.dp),
-                            )
-                            Text(
-                                post.musicTitle + if (post.musicArtist.isNotBlank()) "  ·  ${post.musicArtist}" else "",
-                                color = Primary, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                            )
-                        }
+                    // Instagram gibi: adın hemen altında oynat/duraklat + ses sayfasına giden satır
+                    val headerMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl, post.musicStartMs, post.musicDurMs) { post.musicTrack() }
+                    if (headerMusic != null) {
+                        com.heftreng.app.ui.component.PostMusicLine(
+                            track       = headerMusic,
+                            instanceKey = "post:${post.id}",
+                            onOpen      = { onTapMusic?.invoke(post.musicProvider, post.musicTrackId) },
+                        )
                     }
                 }
             }
@@ -2363,16 +2351,6 @@ fun PostCard(
                 )
             }
 
-            // Müzik rozeti — 30 sn önizleme; görsel/link olsa da gösterilir
-            val postMusic = remember(post.id, post.musicTrackId, post.musicPreviewUrl) { post.musicTrack() }
-            if (postMusic != null) {
-                PostMusicBadge(
-                    track       = postMusic,
-                    instanceKey = "post:${post.id}",
-                    language    = language,
-                    modifier    = Modifier.padding(bottom = 8.dp),
-                )
-            }
         }
 
         // ── Aksiyonlar Bar — Instagram tarzı ────────────────────────────

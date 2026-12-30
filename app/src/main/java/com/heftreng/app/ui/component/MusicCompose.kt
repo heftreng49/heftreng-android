@@ -778,3 +778,76 @@ internal fun MusicTrackRow(
         }
     }
 }
+
+/**
+ * Instagram tarzı: kullanıcı adının hemen altındaki ses satırı.
+ * Başındaki düğme çalar/duraklatır; satırın kalanına dokununca ses sayfası açılır.
+ * Kaydırıp çıkınca ya da ekran kapanınca müzik durur.
+ */
+@Composable
+fun PostMusicLine(
+    track       : MusicTrack,
+    instanceKey : String,
+    onOpen      : () -> Unit,
+    modifier    : Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val play by remember(instanceKey) {
+        MusicPlayerManager.state
+            .map { if (it.key == instanceKey) it else MusicPlayerManager.PlayState() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = MusicPlayerManager.PlayState())
+
+    androidx.compose.runtime.DisposableEffect(instanceKey) {
+        onDispose { MusicPlayerManager.stopIfKey(instanceKey) }
+    }
+
+    Column(modifier = modifier.padding(top = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Primary.copy(alpha = 0.18f))
+                    .clickable { MusicPlayerManager.toggle(context, track, instanceKey) },
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    play.loading -> CircularProgressIndicator(Modifier.size(14.dp), color = Primary, strokeWidth = 2.dp)
+                    play.isPlaying -> Icon(Icons.Default.Pause, null, tint = Primary, modifier = Modifier.size(16.dp))
+                    else -> Icon(
+                        Icons.Default.PlayArrow, null,
+                        tint = if (play.failed) Error else Primary, modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onOpen() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(Icons.Default.MusicNote, null, tint = Primary, modifier = Modifier.size(12.dp))
+                Text(
+                    if (play.failed) "Önizleme oynatılamıyor"
+                    else track.title + if (track.artist.isNotBlank()) "  ·  ${track.artist}" else "",
+                    color    = if (play.failed) Error else Primary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (play.isPlaying || play.progress > 0f) {
+            LinearProgressIndicator(
+                progress   = { play.progress.coerceIn(0f, 1f) },
+                color      = Primary,
+                trackColor = Primary.copy(alpha = 0.15f),
+                modifier   = Modifier.padding(top = 4.dp).fillMaxWidth(0.6f).height(2.dp),
+            )
+        }
+    }
+}
