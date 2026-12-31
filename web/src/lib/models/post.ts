@@ -58,6 +58,15 @@ export interface Post {
   moderationReason:        string;
   visibility:              string;
   mentions:                string[];
+  // Müzik (Android ile aynı düz alanlar) — opsiyonel
+  musicProvider?:          string;
+  musicTrackId?:           string;
+  musicTitle?:             string;
+  musicArtist?:            string;
+  musicCover?:             string;
+  musicPreviewUrl?:        string;
+  musicStartMs?:           number;
+  musicDurMs?:             number;
   // ── Client-state (@Exclude karşılığı) ──────────────────────────────
   isLikedByMe?:    boolean;
   isSavedByMe?:    boolean;

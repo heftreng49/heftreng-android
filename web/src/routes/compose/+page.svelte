@@ -13,6 +13,11 @@
     getActiveMentionQuery,
   } from "$lib/services/mention.service";
   import { draftSave, draftLoad, draftClear } from "$lib/utils/draft";
+  import { get } from "svelte/store";
+  import MusicPicker from "$lib/components/MusicPicker.svelte";
+  import PostMusicLine from "$lib/components/PostMusicLine.svelte";
+  import { musicDraft, stop as stopMusic } from "$lib/stores/musicPlayer";
+  import { sanitizeTrack, type MusicTrack } from "$lib/models/music";
 
   // ── Mod ──────────────────────────────────────────────────────
   let mode        = $state<"post" | "quote">("post");
@@ -29,6 +34,10 @@
   let imageFile    = $state<File | null>(null);
   let imagePreview = $state<string | null>(null);
   let textAreaEl   = $state<HTMLTextAreaElement | null>(null);
+
+  // Müzik (Instagram tarzı) — seçilen kesit gönderiyle birlikte kaydedilir
+  let music           = $state<MusicTrack | null>(null);
+  let showMusicPicker = $state(false);
 
   // Mention autocomplete
   let mentionQuery   = $state<string | null>(null);
@@ -74,6 +83,9 @@
     const type   = $page.url.searchParams.get("type");
     if (editId) { editPostId = editId; isEditMode = true; loadExistingPost(editId); }
     if (type === "quote") mode = "quote";
+    // "Bu sesi kullan" ile gelindiyse müzik hazır gelir
+    const md = get(musicDraft);
+    if (md && !editId) { music = sanitizeTrack(md); musicDraft.set(null); }
     if (!editId) { const d = draftLoad(); if (d) { text = d.text; title = d.title; } }
     return unsub;
   });
@@ -282,7 +294,9 @@
             category,
             imageUrl,
             mentions:    resolvedMentionUids,
+            music,
           });
+          stopMusic();
         }
       }
       goto("/feed");
@@ -362,6 +376,16 @@
         {/if}
       </div>
 
+      {#if music}
+        <div class="music-chip">
+          {#if music.coverUrl}<img src={music.coverUrl} alt="" class="music-cover"/>{:else}<span class="music-cover ph">♪</span>{/if}
+          <div class="music-chip-body">
+            <PostMusicLine track={music} instanceKey="compose" onOpen={() => (showMusicPicker = true)} />
+          </div>
+          <button class="music-x" aria-label="Müziği kaldır" onclick={() => { stopMusic(); music = null; }}>✕</button>
+        </div>
+      {/if}
+
       {#if imagePreview}
         <div class="img-wrap">
           <img src={imagePreview} alt="" class="img-prev"/>
@@ -388,12 +412,19 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
         <input type="file" accept="image/*" onchange={onFileChange} style="display:none"/>
       </label>
+      {#if !isEditMode}
+        <button class="tool-btn" class:active={!!music} onclick={() => (showMusicPicker = true)} aria-label="Müzik ekle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="22" height="22"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        </button>
+      {/if}
       <span class="char-count" class:warn={text.length > 900}>{text.length}/1000</span>
     </div>
 
     {#if error}<p class="error">{error}</p>{/if}
   {/if}
 </main>
+
+<MusicPicker bind:open={showMusicPicker} onpick={(t) => (music = t)} />
 
 <!-- ── Alıntı Ekranı ─────────────────────────────────────── -->
 {:else}
@@ -683,4 +714,14 @@
 .spinner { width: 18px; height: 18px; border: 2px solid var(--divider); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
 .spinner.small { width: 14px; height: 14px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+  .tool-btn.active { color: var(--primary); }
+  .music-chip {
+    display: flex; align-items: center; gap: 10px; margin-top: 10px;
+    padding: 8px 10px; border-radius: 12px; background: var(--surface-var);
+  }
+  .music-cover { flex: none; width: 40px; height: 40px; border-radius: 8px; object-fit: cover; }
+  .music-cover.ph { display: inline-flex; align-items: center; justify-content: center; background: var(--surface); color: var(--primary); }
+  .music-chip-body { flex: 1; min-width: 0; }
+  .music-x { flex: none; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px 6px; }
 </style>

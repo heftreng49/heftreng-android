@@ -18,6 +18,8 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { db, storage } from '$lib/firebase/config';
 import { supabase }    from '$lib/supabase/config';
 import type { Post }   from '$lib/models/post';
+import { sanitizeTrack, trackToFields, type MusicTrack } from '$lib/models/music';
+import { incrementUsage } from '$lib/services/sound.service';
 
 // ── Mevcut gönderiyi yükle (edit modu) ──────────────────────────────────────
 export async function loadPost(id: string): Promise<Partial<Post> | null> {
@@ -189,6 +191,7 @@ export interface NewPostPayload {
   linkDesc?:    string;
   linkImage?:   string;
   linkType?:    string;   // 'youtube' | 'article' | ''
+  music?:       MusicTrack | null;   // seçilen müzik (opsiyonel)
 }
 
 export async function createPost(payload: NewPostPayload): Promise<string> {
@@ -205,6 +208,7 @@ export async function createPost(payload: NewPostPayload): Promise<string> {
   const mentions    = payload.mentions ?? [];
   const imageURL    = payload.imageUrl ?? '';
   const linkType    = payload.linkType ?? '';
+  const safeMusic   = payload.music ? sanitizeTrack(payload.music) : null;
 
   // Android ile birebir alan isimleri
   const ref_ = await addDoc(collection(db, 'feed'), {
@@ -234,6 +238,7 @@ export async function createPost(payload: NewPostPayload): Promise<string> {
     linkImage:       payload.linkImage ?? '',
     linkType,
     ytVid:           linkType === 'youtube' ? (payload.linkUrl ?? '') : '',
+    ...trackToFields(safeMusic),
     // Android sayaç alan adları (Supabase'den çekilir ama başlangıç değerleri)
     likes:           0,
     saves:           0,
@@ -241,6 +246,9 @@ export async function createPost(payload: NewPostPayload): Promise<string> {
     reposts:         0,
     ts:              Timestamp.now(),    // Android: "ts"
   });
+
+  // Kullanıcı sesi kullanıldıysa sayaç +1 (başarısız olursa gönderi etkilenmez)
+  if (safeMusic?.provider === 'sound') incrementUsage(safeMusic.trackId);
 
   // Mention bildirimleri
   if (mentions.length > 0) {

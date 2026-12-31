@@ -1,7 +1,9 @@
 // Heft Reng — ses yükleme Worker'ı (Cloudflare R2)
 //
-//  PUT    /sounds/{uid}/{id}.m4a   -> R2'ye yükler, {"url": "..."} döner
-//  DELETE /sounds/{uid}/{id}.m4a   -> siler
+//  PUT    /sounds/{uid}/{id}.m4a|.wav   -> R2'ye yükler, {"url": "..."} döner (Android: m4a, web: wav)
+//  DELETE /sounds/{uid}/{id}.m4a|.wav   -> siler
+//  GET    aynı adres                    -> herkese açık, Range destekli
+//  Tarayıcı (web sitesi) için CORS açıktır; yetki yine Firebase ID token ile kontrol edilir.
 //
 // Kimlik: "Authorization: Bearer <Firebase ID token>". Token imzası Google'ın açık anahtarlarıyla doğrulanır,
 // path'teki {uid} token'daki kullanıcıyla aynı olmak zorundadır.
@@ -12,7 +14,7 @@
 //   PUBLIC_BASE       : R2 herkese açık adres (ör. https://pub-xxxx.r2.dev), sonunda / olmadan
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const KEY_RE = /^sounds\/([A-Za-z0-9]{10,40})\/([A-Za-z0-9]{10,40})\.m4a$/;
+const KEY_RE = /^sounds\/([A-Za-z0-9]{10,40})\/([A-Za-z0-9]{10,40})\.(m4a|wav)$/;
 const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
 
 const json = (obj, status = 200) =>
@@ -55,8 +57,7 @@ async function verifyFirebaseToken(token, projectId) {
   return payload.sub; // uid
 }
 
-export default {
-  async fetch(request, env) {
+async function handle(request, env) {
     const url = new URL(request.url);
     const key = decodeURIComponent(url.pathname.slice(1));
     const m = KEY_RE.exec(key);
@@ -106,8 +107,25 @@ export default {
     if (!ct.startsWith("audio/")) return json({ error: "type" }, 415);
 
     await env.BUCKET.put(key, request.body, {
-      httpMetadata: { contentType: "audio/mp4", cacheControl: "public, max-age=31536000, immutable" },
+      httpMetadata: { contentType: m[3] === "wav" ? "audio/wav" : "audio/mp4", cacheControl: "public, max-age=31536000, immutable" },
     });
     return json({ url: env.PUBLIC_BASE.replace(/\/$/, "") + "/" + key });
+}
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, HEAD, PUT, DELETE, OPTIONS",
+  "access-control-allow-headers": "authorization, content-type, range",
+  "access-control-expose-headers": "content-length, content-range, accept-ranges, etag",
+  "access-control-max-age": "86400",
+};
+
+export default {
+  async fetch(request, env) {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    const res = await handle(request, env);
+    const out = new Response(res.body, res);           // başlıkları değiştirilebilir kopya
+    for (const [k, v] of Object.entries(CORS)) out.headers.set(k, v);
+    return out;
   },
 };

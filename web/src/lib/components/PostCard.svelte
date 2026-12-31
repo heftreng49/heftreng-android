@@ -4,6 +4,9 @@
   import Avatar     from './Avatar.svelte';
   import LikeButton from './LikeButton.svelte';
   import QuoteCard   from './QuoteCard.svelte';
+  import PostMusicLine from './PostMusicLine.svelte';
+  import { goto } from '$app/navigation';
+  import { trackFromPost } from '$lib/models/music';
   import { ago, shortNum } from '$lib/models/util';
   import type { Post } from '$lib/models/post';
 
@@ -22,6 +25,7 @@
   let expanded   = $state(false);
   const isLong   = $derived((post.text?.length ?? 0) > 280);
   const isOwner  = $derived(currentUid === post.uid);
+  const music    = $derived(trackFromPost(post as any));
 
   function repostLabel(type: string): string {
     const map: Record<string, string> = {
@@ -58,6 +62,13 @@
         {#if post.username}<span class="username">@{post.username}</span><span class="dot">·</span>{/if}
         <span class="time">{ago(post.ts)}</span>
       </div>
+      {#if music}
+        <PostMusicLine
+          track={music}
+          instanceKey={'post:' + post.id}
+          onOpen={() => goto('/music/' + music?.provider + '/' + music?.trackId)}
+        />
+      {/if}
     </div>
 
     <!-- ⋮ Menü -->
