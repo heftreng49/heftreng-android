@@ -623,8 +623,8 @@ class AuthViewModel @Inject constructor(
             try {
                 val termsVersion   = "1.0"
                 val privacyVersion = "1.0"
-                val termsUrl       = "https://heftreng.onrender.com/terms"
-                val privacyUrl     = "https://heftreng.onrender.com/privacy"
+                val termsUrl       = "https://heftrengkurdi.com/terms"
+                val privacyUrl     = "https://heftrengkurdi.com/privacy"
 
                 // 1. users/{uid} — hızlı erişim için özet
                 firestore.collection("users").document(uid).update(

@@ -31,9 +31,9 @@ import kotlinx.coroutines.tasks.await
 // Slug → Blogger sayfası URL eşlemesi
 // Firestore'da içerik yoksa bu URL'lere fallback yapılır.
 private val SLUG_FALLBACK_URLS = mapOf(
-    "hakkinda"           to "https://heftreng.onrender.com",
-    "gizlilik-politikasi" to "https://heftreng.onrender.com/privacy",
-    "kullanim-kosullari"  to "https://heftreng.onrender.com/terms",
+    "hakkinda"           to "https://heftrengkurdi.com",
+    "gizlilik-politikasi" to "https://heftrengkurdi.com/privacy",
+    "kullanim-kosullari"  to "https://heftrengkurdi.com/terms",
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

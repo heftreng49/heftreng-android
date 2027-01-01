@@ -2016,7 +2016,7 @@ fun PostCard(
                         leadingIcon = { Icon(Icons.Default.ContentCopy, null, tint = Muted) },
                         onClick     = {
                             menuExpanded = false
-                            val link = "https://heftreng.onrender.com/post/${post.id}"
+                            val link = "https://heftrengkurdi.com/post/${post.id}"
                             clipboard.setText(AnnotatedString(link))
                             android.widget.Toast.makeText(
                                 ctxForCopy,

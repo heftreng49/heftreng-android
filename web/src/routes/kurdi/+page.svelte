@@ -69,8 +69,8 @@
   <meta name="description" content="Kurmancî öğren! Interaktif dersler, gramer kuralları ve günlük pratikle Kürtçeyi adım adım öğren." />
   <meta property="og:title"       content="Kurdî Fêrbûn — Heft Reng" />
   <meta property="og:description" content="Kurmancî öğren! Interaktif dersler, gramer kuralları ve günlük pratikle Kürtçeyi adım adım öğren." />
-  <meta property="og:url"         content="https://heftreng.onrender.com/kurdi" />
-  <meta property="og:image"       content="https://heftreng.onrender.com/og-default.png" />
+  <meta property="og:url"         content="https://heftrengkurdi.com/kurdi" />
+  <meta property="og:image"       content="https://heftrengkurdi.com/og-default.png" />
   <meta name="twitter:title"      content="Kurdî Fêrbûn — Heft Reng" />
   <meta name="twitter:description" content="Kurmancî öğren! Interaktif dersler, gramer kuralları ve günlük pratikle Kürtçeyi adım adım öğren." />
 </svelte:head>

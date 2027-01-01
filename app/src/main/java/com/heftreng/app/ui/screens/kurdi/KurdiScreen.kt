@@ -567,7 +567,7 @@ fun KurdiScreen(
                 onNext   = { vm.getNextLesson()?.let { vm.openLesson(it.id) } },
                 onOpen   = { lessonId -> vm.openLesson(lessonId) },
                 onCopyLink = { lesson ->
-                    val link = "https://heftreng.onrender.com/kurdi/lesson/${lesson.id}"
+                    val link = "https://heftrengkurdi.com/kurdi/lesson/${lesson.id}"
                     android.content.ClipData.newPlainText("link", link).let { clip ->
                         (androidx.core.content.ContextCompat.getSystemService(
                             context, android.content.ClipboardManager::class.java
@@ -3852,7 +3852,7 @@ private fun GrammarRuleCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = {
-                            clipMgr.setText(AnnotatedString("https://heftreng.onrender.com/kurdi/grammar/${rule.id}"))
+                            clipMgr.setText(AnnotatedString("https://heftrengkurdi.com/kurdi/grammar/${rule.id}"))
                             onShareResult(Strings.linkCopied(language))
                         }) {
                             Icon(Icons.Default.ContentCopy, Strings.copyGrammarLink(language), tint = accentColor, modifier = Modifier.size(18.dp))
@@ -3921,7 +3921,7 @@ private fun GrammarRuleCard(
                                 // Link kopyala
                                 val clipMgr = LocalClipboardManager.current
                                 IconButton(onClick = {
-                                    val link = "https://heftreng.onrender.com/kurdi/grammar/${rule.id}"
+                                    val link = "https://heftrengkurdi.com/kurdi/grammar/${rule.id}"
                                     clipMgr.setText(AnnotatedString(link))
                                     onShareResult(Strings.linkCopied(language))
                                 }) {

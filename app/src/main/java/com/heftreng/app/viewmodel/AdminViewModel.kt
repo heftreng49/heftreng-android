@@ -385,7 +385,7 @@ class AdminViewModel @Inject constructor(
             }
         }
         val url = if (content.feedPostId.isNotBlank())
-            "https://heftreng.onrender.com/post/${content.feedPostId}"
+            "https://heftrengkurdi.com/post/${content.feedPostId}"
         else
             "heftreng://daily_quote"
         sendPush(
@@ -980,7 +980,7 @@ class AdminViewModel @Inject constructor(
                     // "Herkese gönder" veya "topic" — toplu push
                     val data = hashMapOf<String, Any>(
                         "title" to title, "body" to body,
-                        "url"   to url.ifBlank { "https://heftreng.onrender.com" },
+                        "url"   to url.ifBlank { "https://heftrengkurdi.com" },
                         "type"  to type,
                         "ico"   to ico,
                     )

@@ -2,17 +2,17 @@
  * deeplink.ts — Heftreng web ↔ Android derin bağlantı yardımcısı.
  *
  * Web URL'si aynı zamanda Android App Link olarak çalışır:
- *   https://heftreng.onrender.com/post/ID  →  uygulama yüklüyse doğrudan açar
- *   https://heftreng.onrender.com/post/ID  →  uygulama yoksa web'i gösterir
+ *   https://heftrengkurdi.com/post/ID  →  uygulama yüklüyse doğrudan açar
+ *   https://heftrengkurdi.com/post/ID  →  uygulama yoksa web'i gösterir
  *
  * KURULUM NOTU:
  *   Android tarafında AndroidManifest.xml'e https App Link eklendi (autoVerify=true).
- *   web/public/.well-known/assetlinks.json dosyası Render.com'da yayınlanmalı.
+ *   web/public/.well-known/assetlinks.json dosyası heftrengkurdi.com adresinde yayınlanmalı.
  *   SvelteKit static adapter kullanıyorsanız public/ klasörü otomatik serve edilir.
  */
 
 /** Uygulamanın web adresi */
-export const WEB_BASE = 'https://heftreng.onrender.com';
+export const WEB_BASE = 'https://heftrengkurdi.com';
 
 /** Web URL'sinden Android deep link URL'si üret (paylaşım için) */
 export function shareUrl(path: string): string {

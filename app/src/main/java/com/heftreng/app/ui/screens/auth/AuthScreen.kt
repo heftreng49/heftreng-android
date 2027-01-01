@@ -618,8 +618,8 @@ fun AuthScreen(
 
             // ── Kullanım Koşulları & Gizlilik Politikası ─────────────────────────
             val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            val termsUrl   = "https://heftreng.onrender.com/terms"
-            val privacyUrl = "https://heftreng.onrender.com/privacy"
+            val termsUrl   = "https://heftrengkurdi.com/terms"
+            val privacyUrl = "https://heftrengkurdi.com/privacy"
 
             // Kayıt modunda: onay checkbox'ı (zorunlu)
             // Giriş modunda: bilgilendirici metin (pasif)

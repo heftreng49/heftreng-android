@@ -90,7 +90,7 @@
             </intent-filter>
 
             <!--
-                Android App Link — https://heftreng.onrender.com/post/ID vb.
+                Android App Link — https://heftrengkurdi.com/post/ID vb.
                 Uygulama yüklüyse tarayıcı açılmaz, doğrudan uygulama açılır.
                 autoVerify="true" → Android açılışta .well-known/assetlinks.json
                 dosyasını doğrular; doğrulama geçerse tarayıcı seçme diyalogu çıkmaz.
@@ -99,6 +99,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="heftrengkurdi.com" />
+                <data android:scheme="https" android:host="www.heftrengkurdi.com" />
+                <!-- eski adres: daha önce paylaşılmış bağlantılar da uygulamayı açsın -->
                 <data android:scheme="https" android:host="heftreng.onrender.com" />
             </intent-filter>
 

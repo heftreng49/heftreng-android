@@ -3,12 +3,12 @@
   <meta name="theme-color" content="#c9a84c" />
   <meta property="og:site_name"   content="Heft Reng" />
   <meta property="og:type"        content="website" />
-  <meta property="og:image"       content="https://heftreng.onrender.com/og-default.png" />
+  <meta property="og:image"       content="https://heftrengkurdi.com/og-default.png" />
   <meta property="og:image:width"  content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card"       content="summary_large_image" />
   <meta name="twitter:site"       content="@heftreng" />
-  <meta name="twitter:image"      content="https://heftreng.onrender.com/og-default.png" />
+  <meta name="twitter:image"      content="https://heftrengkurdi.com/og-default.png" />
 </svelte:head>
 
 <script lang="ts">
@@ -55,7 +55,7 @@
     // intent:// şeması — uygulama varsa açar, yoksa Play Store'a yönlendirir
     const path = window.location.pathname + window.location.search;
     const intentUrl =
-      `intent://heftreng.onrender.com${path}#Intent;` +
+      `intent://heftrengkurdi.com${path}#Intent;` +
       `scheme=https;` +
       `package=com.heftreng.app;` +
       `S.browser_fallback_url=https://play.google.com/store/apps/details?id=com.heftreng.app;` +
@@ -365,8 +365,8 @@
     <!-- Uygulamayı paylaş -->
     <button class="dr-share" onclick={() => {
       closeDrawer();
-      if (navigator.share) navigator.share({ title: 'Heftreng', url: 'https://heftreng.onrender.com' });
-      else navigator.clipboard.writeText('https://heftreng.onrender.com');
+      if (navigator.share) navigator.share({ title: 'Heftreng', url: 'https://heftrengkurdi.com' });
+      else navigator.clipboard.writeText('https://heftrengkurdi.com');
     }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
       {$lang === 'ku' ? 'Serîlêdanê parve bike' : 'Uygulamayı Paylaş'}

@@ -226,7 +226,7 @@
     post?.imgUrl ||
     post?.imageURL ||
     post?.coverImg ||
-    "https://heftreng.onrender.com/og-default.png"
+    "https://heftrengkurdi.com/og-default.png"
   );
 
   function repostLabel(type: string): string {
@@ -246,7 +246,7 @@
   <meta name="description" content={post?.text ? post.text.slice(0, 160) : "Nivîsa Heft Reng"} />
   <meta property="og:title"       content={post ? `${post.displayName} — Heft Reng` : "Heft Reng"} />
   <meta property="og:description" content={post?.text ? post.text.slice(0, 200) : "Nivîsa Heft Reng"} />
-  <meta property="og:url"         content={"https://heftreng.onrender.com/post/" + $page.params.id} />
+  <meta property="og:url"         content={"https://heftrengkurdi.com/post/" + $page.params.id} />
   <meta property="og:type"        content="article" />
   <meta property="og:image"       content={ogImage} />
   <meta name="twitter:title"      content={post ? `${post.displayName} — Heft Reng` : "Heft Reng"} />

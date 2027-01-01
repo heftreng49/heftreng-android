@@ -176,8 +176,8 @@
   async function copyProfileLink() {
     const handle = user?.username?.trim();
     const link = handle
-      ? `https://heftreng.onrender.com/profile/${handle}`
-      : `https://heftreng.onrender.com/profile/${uid}`;
+      ? `https://heftrengkurdi.com/profile/${handle}`
+      : `https://heftrengkurdi.com/profile/${uid}`;
     try {
       await navigator.clipboard.writeText(link);
       showToast(s.linkCopied($lang));
@@ -567,12 +567,12 @@
   <meta name="description" content={user?.bio ? user.bio.slice(0, 160) : (user?.displayName ? `${user.displayName} — profîla Heft Reng` : "Profîla karberê Heft Reng")} />
   <meta property="og:title"       content={user ? `${user.displayName} — Heft Reng` : "Heft Reng"} />
   <meta property="og:description" content={user?.bio ? user.bio.slice(0, 200) : (user?.displayName ? `${user.displayName} — profîla Heft Reng` : "Profîla karberê Heft Reng")} />
-  <meta property="og:url"         content={"https://heftreng.onrender.com/profile/" + $page.params.uid} />
+  <meta property="og:url"         content={"https://heftrengkurdi.com/profile/" + $page.params.uid} />
   <meta property="og:type"        content="profile" />
-  <meta property="og:image"       content={user?.photoURL || "https://heftreng.onrender.com/og-default.png"} />
+  <meta property="og:image"       content={user?.photoURL || "https://heftrengkurdi.com/og-default.png"} />
   <meta name="twitter:title"      content={user ? `${user.displayName} — Heft Reng` : "Heft Reng"} />
   <meta name="twitter:description" content={user?.bio ? user.bio.slice(0, 200) : "Profîla karberê Heft Reng"} />
-  <meta name="twitter:image"      content={user?.photoURL || "https://heftreng.onrender.com/og-default.png"} />
+  <meta name="twitter:image"      content={user?.photoURL || "https://heftrengkurdi.com/og-default.png"} />
 </svelte:head>
 
 <!-- Gizli hesap toast -->

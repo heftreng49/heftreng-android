@@ -7,10 +7,10 @@ import android.net.Uri
  * Web URL'sini veya heftreng:// URI'sini NavHost route string'ine çevirir.
  *
  * Desteklenen URL'ler:
- *   https://heftreng.onrender.com/post/ID            → "post/ID"
- *   https://heftreng.onrender.com/profile/UID        → "profile/UID"
- *   https://heftreng.onrender.com/profile/username   → "profile/username"
- *   https://heftreng.onrender.com/library/book/ID    → "library/book/ID"
+ *   https://heftrengkurdi.com/post/ID            → "post/ID"
+ *   https://heftrengkurdi.com/profile/UID        → "profile/UID"
+ *   https://heftrengkurdi.com/profile/username   → "profile/username"
+ *   https://heftrengkurdi.com/library/book/ID    → "library/book/ID"
  *   heftreng://app/post/ID                           → "post/ID" (eski custom scheme)
  *
  *  NOT: profile/ segmenti UID veya username olabilir.
@@ -22,7 +22,7 @@ import android.net.Uri
  */
 object DeepLinkHandler {
 
-    private const val WEB_HOST = "heftreng.onrender.com"
+    private val WEB_HOSTS = setOf("heftrengkurdi.com", "www.heftrengkurdi.com", "heftreng.onrender.com")
 
     /** Intent'ten NavHost route string'i üretir. Tanınmayan link için null. */
     fun resolve(intent: Intent?): String? {
@@ -34,9 +34,9 @@ object DeepLinkHandler {
         }
     }
 
-    // https://heftreng.onrender.com/post/abc123  →  "post/abc123"
+    // https://heftrengkurdi.com/post/abc123  →  "post/abc123"
     private fun resolveWeb(uri: Uri): String? {
-        if (uri.host != WEB_HOST) return null
+        if (uri.host !in WEB_HOSTS) return null
         val segments = uri.pathSegments  // ["post", "abc123"]
         if (segments.isEmpty()) return null
         return when (segments[0]) {

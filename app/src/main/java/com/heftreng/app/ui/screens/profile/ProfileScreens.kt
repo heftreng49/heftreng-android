@@ -261,9 +261,9 @@ fun ProfileScreen(
                         IconButton(onClick = {
                             val username = user?.username?.takeIf { it.isNotBlank() }
                             val link = if (username != null)
-                                "https://heftreng.onrender.com/profile/$username"
+                                "https://heftrengkurdi.com/profile/$username"
                             else
-                                "https://heftreng.onrender.com/profile/${targetUid}"
+                                "https://heftrengkurdi.com/profile/${targetUid}"
                             clipboardMe.setText(AnnotatedString(link))
                             android.widget.Toast.makeText(ctxMe, Strings.linkCopied(language), android.widget.Toast.LENGTH_SHORT).show()
                         }) {
@@ -290,9 +290,9 @@ fun ProfileScreen(
                                         menuExpanded = false
                                         val username = user?.username?.takeIf { it.isNotBlank() }
                                         val link = if (username != null)
-                                            "https://heftreng.onrender.com/profile/$username"
+                                            "https://heftrengkurdi.com/profile/$username"
                                         else
-                                            "https://heftreng.onrender.com/profile/${targetUid}"
+                                            "https://heftrengkurdi.com/profile/${targetUid}"
                                         clipboard.setText(AnnotatedString(link))
                                         android.widget.Toast.makeText(ctx, Strings.linkCopied(language), android.widget.Toast.LENGTH_SHORT).show()
                                     },
