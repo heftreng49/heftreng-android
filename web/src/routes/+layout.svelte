@@ -92,6 +92,12 @@
 
   let drawerOpen = $state(false);
 
+  // Yazma ekranı tam ekran: telefonda üst çubuk ve alt bar gizlenir
+  $effect(() => {
+    document.body.classList.toggle('full-compose', $page.url.pathname.startsWith('/compose'));
+    return () => document.body.classList.remove('full-compose');
+  });
+
   // Üst çubuk: aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (Android'deki gibi)
   let hdrHidden = $state(false);
   let lastY = 0;
@@ -743,6 +749,11 @@
 .dr-share:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .dr-signout { color: #ef4444; margin-top: 2px; }
 .dr-signout:hover { background: rgba(239,68,68,0.08); }
+
+@media (max-width: 1023px) {
+  :global(body.full-compose) .global-header,
+  :global(body.full-compose) .bottom-nav { display: none !important; }
+}
 
 /* ── Geniş ekran: sol yan menü + ortada akış (Twitter/Instagram web gibi) ─────── */
 @media (min-width: 1024px) {

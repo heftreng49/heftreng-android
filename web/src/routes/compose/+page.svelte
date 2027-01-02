@@ -585,7 +585,7 @@
 .error { color: #ef4444; font-size: 13px; padding: 0 16px; }
 
 /* Normal Gönderi */
-.post-wrap { display: flex; flex-direction: column; }
+.post-wrap { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
 .post-topbar {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 14px; border-bottom: 1px solid var(--divider);
@@ -606,7 +606,7 @@
 }
 .share-pill:disabled { opacity: 0.35; cursor: not-allowed; }
 
-.post-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.post-body { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0; overflow-y: auto; }
 .post-title {
   width: 100%; border: none; border-bottom: 1px solid var(--divider); background: transparent;
   color: var(--on-bg); font-size: 17px; font-weight: 600; padding: 4px 0; outline: none;
@@ -657,7 +657,7 @@
 .topic-chip.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
 .topic-chip:hover:not(.selected) { border-color: var(--primary); color: var(--primary); }
 
-.post-toolbar { display: flex; align-items: center; gap: 4px; padding: 8px 14px; border-top: 1px solid var(--divider); }
+.post-toolbar { display: flex; align-items: center; gap: 4px; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--divider); }
 .tool-btn { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; color: var(--muted); background: none; border: none; cursor: pointer; transition: background 0.15s; }
 .tool-btn:hover { background: var(--surface-var); color: var(--on-bg); }
 .char-count { margin-left: auto; font-size: 12px; color: var(--muted); }
