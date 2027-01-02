@@ -465,10 +465,13 @@ fun HeftrangNavHost(
                         windowInsets = WindowInsets(0, 0, 0, 0),
                         title = {
                             Text(
-                                "Heftreng",
+                                "Heft Reng Kurdî",
                                 fontWeight = FontWeight.ExtraBold,
                                 color      = Primary,
-                                fontSize   = 20.sp,
+                                fontSize   = 17.sp,
+                                maxLines   = 1,
+                                softWrap   = false,
+                                overflow   = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )
                         },
                         navigationIcon = {
@@ -478,7 +481,7 @@ fun HeftrangNavHost(
                         },
                         actions = {
                             // Arama butonu
-                            IconButton(onClick = { navController.navigate(Screen.Search.route) }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { navController.navigate(Screen.Search.route) }) {
                                 Icon(Icons.Outlined.Search, null, tint = OnBackground)
                             }
                             // Bildirim butonu — badge ile
@@ -489,7 +492,7 @@ fun HeftrangNavHost(
                                     }
                                 }
                             ) {
-                                IconButton(onClick = { navController.navigate(Screen.Notifications.route) }) {
+                                IconButton(modifier = Modifier.size(40.dp), onClick = { navController.navigate(Screen.Notifications.route) }) {
                                     Icon(Icons.Outlined.NotificationsNone, null, tint = OnBackground)
                                 }
                             }
@@ -501,12 +504,12 @@ fun HeftrangNavHost(
                                     }
                                 }
                             ) {
-                                IconButton(onClick = { navController.navigate(Screen.Messages.route) }) {
+                                IconButton(modifier = Modifier.size(40.dp), onClick = { navController.navigate(Screen.Messages.route) }) {
                                     Icon(Icons.Outlined.ChatBubbleOutline, null, tint = OnBackground)
                                 }
                             }
                             // Avatar
-                            IconButton(onClick = { navController.navigate("profile/me") }) {
+                            IconButton(modifier = Modifier.size(40.dp), onClick = { navController.navigate("profile/me") }) {
                                 AsyncImage(
                                     model              = currentUser?.photoUrl,
                                     contentDescription = null,
@@ -1058,7 +1061,7 @@ fun DrawerContent(
                 .padding(horizontal = 16.dp, vertical = 20.dp)
         ) {
             // ── Logo ───────────────────────────────────────────────────
-            Text("Heftreng", fontWeight = FontWeight.ExtraBold, color = Primary, fontSize = 22.sp)
+            Text("Heft Reng Kurdî", fontWeight = FontWeight.ExtraBold, color = Primary, fontSize = 22.sp)
             Spacer(Modifier.height(16.dp))
 
             // ── Profil özeti ───────────────────────────────────────────

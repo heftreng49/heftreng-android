@@ -7,7 +7,7 @@
 </script>
 
 <nav>
-  <a href="/feed" class="logo">Heftreng</a>
+  <a href="/feed" class="logo">Heft Reng Kurdî</a>
 
   {#if $currentUser}
     <div class="nav-links">

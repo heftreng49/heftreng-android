@@ -1,7 +1,7 @@
 <svelte:head>
   <!-- Global fallback meta — sayfa özel meta ile override edilir -->
   <meta name="theme-color" content="#c9a84c" />
-  <meta property="og:site_name"   content="Heft Reng" />
+  <meta property="og:site_name"   content="Heft Reng Kurdî" />
   <meta property="og:type"        content="website" />
   <meta property="og:image"       content="https://heftrengkurdi.com/og-default.png" />
   <meta property="og:image:width"  content="1200" />
@@ -91,6 +91,21 @@
   let currentPath   = $derived($page.url.pathname);
 
   let drawerOpen = $state(false);
+
+  // Üst çubuk: aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (Android'deki gibi)
+  let hdrHidden = $state(false);
+  let lastY = 0;
+  onMount(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 80) hdrHidden = false;
+      else if (y > lastY + 6) hdrHidden = true;
+      else if (y < lastY - 6) hdrHidden = false;
+      lastY = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  });
 
   // Geniş ekranda (≥1024px) drawer sabit yan menü olur; gövdeye sol boşluk verilir
   $effect(() => {
@@ -208,7 +223,7 @@
     <div class="app-banner-info">
       <div class="app-banner-icon">H</div>
       <div>
-        <div class="app-banner-title">Heftreng</div>
+        <div class="app-banner-title">Heft Reng Kurdî</div>
         <div class="app-banner-sub">{$lang === 'ku' ? 'Di sepanê de veke' : 'Uygulamada daha iyi deneyim'}</div>
       </div>
     </div>
@@ -220,7 +235,7 @@
 
 <!-- Global header (drawer açma + logo) -->
 {#if showBottomNav}
-  <header class="global-header">
+  <header class="global-header" class:hdr-hidden={hdrHidden}>
     <button class="hdr-hamburger" onclick={() => drawerOpen = !drawerOpen} aria-label="Menü">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
         <line x1="3" y1="6" x2="21" y2="6"/>
@@ -228,7 +243,7 @@
         <line x1="3" y1="18" x2="21" y2="18"/>
       </svg>
     </button>
-    <a href="/feed" class="hdr-logo" aria-label="Ana Sayfa">heftreng</a>
+    <a href="/feed" class="hdr-logo" aria-label="Heft Reng Kurdî">Heft Reng Kurdî</a>
 
     <div class="hdr-actions">
       <a href="/search" class="hdr-icon" aria-label="Ara">
@@ -242,6 +257,13 @@
         <a href="/messages" class="hdr-icon badge-wrap" aria-label="Mesajlar">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="21" height="21"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           {#if $unreadMsgCount > 0}<span class="badge">{$unreadMsgCount > 99 ? '99+' : $unreadMsgCount}</span>{/if}
+        </a>
+        <a href="/profile/{$currentUser.username?.trim() || $currentUser.uid}" class="hdr-icon hdr-avatar" aria-label={s.navProfile($lang)}>
+          {#if $currentUser.photoURL}
+            <img src={$currentUser.photoURL} alt="" />
+          {:else}
+            <span>{($currentUser.displayName ?? '?')[0].toUpperCase()}</span>
+          {/if}
         </a>
       {/if}
     </div>
@@ -258,7 +280,7 @@
   <div class="drawer-inner">
 
     <!-- Logo -->
-    <div class="dr-logo">heftreng</div>
+    <div class="dr-logo">Heft Reng Kurdî</div>
 
     <!-- Profil özeti veya Giriş Yap -->
     {#if $currentUser}
@@ -382,7 +404,7 @@
     <!-- Uygulamayı paylaş -->
     <button class="dr-share" onclick={() => {
       closeDrawer();
-      if (navigator.share) navigator.share({ title: 'Heftreng', url: 'https://heftrengkurdi.com' });
+      if (navigator.share) navigator.share({ title: 'Heft Reng Kurdî', url: 'https://heftrengkurdi.com' });
       else navigator.clipboard.writeText('https://heftrengkurdi.com');
     }}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
@@ -439,7 +461,7 @@
         <span>{s.navKurdi($lang)}</span>
       </a>
 
-      <a href="/profile/{$currentUser.username?.trim() || $currentUser.uid}" class="nav-item" class:active={isActive('/profile')} aria-label={s.navProfile($lang)}>
+      <a href="/profile/{$currentUser.username?.trim() || $currentUser.uid}" class="nav-item nav-profile" class:active={isActive('/profile')} aria-label={s.navProfile($lang)}>
         {#if $currentUser.photoURL}
           <img src={$currentUser.photoURL} alt="" class="nav-avatar" class:active-av={isActive('/profile')} />
         {:else if isActive('/profile')}
@@ -510,37 +532,49 @@
 }
 @keyframes auth-spin { to { transform: rotate(360deg); } }
 
-/* ── Bottom Nav ───────────────────────────────────────────────── */
+/* ── Bottom Nav — Android'deki gibi yüzen hap, etiketsiz ────────── */
 .bottom-nav {
-  position: fixed; bottom: 0; left: 0; right: 0;
-  height: 60px; background: var(--surface);
-  border-top: 1px solid var(--divider);
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  width: calc(100% - 56px); max-width: 420px;
+  height: 54px;
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
+  border: none; border-radius: 32px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.22);
   display: flex; align-items: center; justify-content: space-around;
-  z-index: 100; padding-bottom: env(safe-area-inset-bottom);
+  z-index: 100; padding: 0 4px;
 }
 .nav-item {
-  display: flex; flex-direction: column; align-items: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 2px; color: var(--muted); text-decoration: none;
-  font-size: 10px; font-weight: 500; padding: 6px 12px;
-  border-radius: 12px; transition: color 0.15s; flex: 1;
+  height: 100%; padding: 0 8px; flex: 1; border-radius: 28px;
+  transition: color 0.15s; position: relative;
 }
+.nav-item span { display: none; }
 .nav-item.active { color: var(--primary); }
 .nav-item:hover  { color: var(--on-bg); }
+.nav-item.active:hover { color: var(--primary); }
 .nav-item.nav-login { color: var(--primary); }
-.nav-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--divider); }
+.nav-avatar { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1.5px solid transparent; }
 .nav-avatar.active-av { border-color: var(--primary); }
+.nav-profile.active::after {
+  content: ''; position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+  width: 4px; height: 4px; border-radius: 50%; background: var(--primary);
+}
 
-/* ── Global Header ────────────────────────────────────────────── */
+/* ── Global Header — Android TopAppBar gibi ───────────────────── */
 .global-header {
   position: sticky; top: 0; left: 0; right: 0;
-  height: 52px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--divider);
-  display: flex; align-items: center; gap: 10px;
-  padding: 0 14px;
+  height: 56px;
+  background: var(--bg);
+  border-bottom: none;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 8px 0 6px;
   z-index: 100;
   max-width: 100%;
+  transition: transform 0.22s ease;
 }
+.global-header.hdr-hidden { transform: translateY(-100%); }
 .hdr-hamburger {
   width: 36px; height: 36px; border-radius: 50%;
   background: none; border: none;
@@ -550,18 +584,25 @@
 }
 .hdr-hamburger:hover { background: var(--surface-var); }
 .hdr-logo {
-  font-size: 20px; font-weight: 900; color: var(--primary);
-  font-family: system-ui, sans-serif; flex: 1;
-  text-decoration: none; display: block;
+  font-size: 18px; font-weight: 800; color: var(--primary);
+  font-family: system-ui, sans-serif; flex: 1; min-width: 0;
+  text-decoration: none; display: block; padding-left: 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .hdr-actions { display: flex; align-items: center; gap: 0; }
 .hdr-icon {
-  width: 38px; height: 38px; border-radius: 50%;
+  width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   color: var(--on-bg); text-decoration: none;
   transition: background 0.15s; position: relative;
 }
 .hdr-icon:hover { background: var(--surface-var); }
+.hdr-avatar { overflow: hidden; }
+.hdr-avatar img, .hdr-avatar span {
+  width: 30px; height: 30px; border-radius: 50%; object-fit: cover;
+  background: var(--surface-var); display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; color: var(--on-bg);
+}
 .badge-wrap { position: relative; }
 .badge {
   position: absolute; top: -4px; right: -5px;
@@ -569,7 +610,7 @@
   background: #ef4444; color: #fff;
   font-size: 9px; font-weight: 700;
   display: flex; align-items: center; justify-content: center;
-  padding: 0 3px; border: 1.5px solid var(--surface);
+  padding: 0 3px; border: 1.5px solid var(--bg);
   pointer-events: none;
 }
 
@@ -710,7 +751,7 @@
   :global(body.has-side) .drawer-backdrop,
   :global(body.has-side) .hdr-hamburger,
   :global(body.has-side) .bottom-nav { display: none !important; }
-  :global(body.has-side) .global-header { padding-left: 20px; }
+  :global(body.has-side) .global-header { padding-left: 20px; transform: none; }
   /* 3'lü ikon ızgarası → dikey liste */
   :global(body.has-side) .dr-grid { grid-template-columns: 1fr; border: none; background: transparent; border-radius: 0; margin: 4px 0; }
   :global(body.has-side) .dr-grid-item {
