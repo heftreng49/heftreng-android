@@ -61,3 +61,11 @@ ui-debug.log
 *.iws
 *.orig
 .gradle/
+
+# ZIP/yama artıkları — kök dizinde bir daha oluşursa yok sayılsın
+/fix-*/
+/web2/
+/web-deploy/
+/deploy-package/
+*.patch
+/temizle.sh

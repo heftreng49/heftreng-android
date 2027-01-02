@@ -1,43 +1,39 @@
-# sv
+# Heft Reng Kurdî
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Kürtçe edebiyat, kitap/alıntı paylaşımı ve Kürtçe dil öğrenimi platformu.
+Web: **https://heftrengkurdi.com** · Android: `com.heftreng.app`
 
-## Creating a project
+## Klasör yapısı
 
-If you're seeing this, you've probably already done this step. Congrats!
+| Klasör / dosya | Ne işe yarar |
+|---|---|
+| `app/` | Android uygulaması (Kotlin, Jetpack Compose, Hilt, Media3) |
+| `web/` | Web sitesi (SvelteKit 5, statik derleme; Render'da yayınlanır) |
+| `web/scripts/` | Derleme öncesi araçlar (ör. `generate-sitemap.mjs`) |
+| `functions/` | Firebase Cloud Functions |
+| `r2-worker/` | Cloudflare Worker: kullanıcı seslerini R2'ye yükler/çalar |
+| `scripts/` | Supabase SQL dosyaları ve taşıma betikleri |
+| `public/` | Firebase Hosting (bildirim service worker'ı) |
+| `docs/` | Planlar ve kurulum notları |
+| `tools/` | Eski yardımcı betikler (Termux/Codespaces kurulumu) |
+| `firestore.rules`, `storage.rules`, `firestore.indexes.json`, `firebase.json` | Firebase yapılandırması |
+| `fix-*.js`, `delete-anonymous-users.js` | GitHub Actions bakım betikleri (elle çalıştırılır) |
+| `.github/workflows/` | CI: Android Build, Web Deploy, Firebase Deploy, Rules Test, bakım işleri |
 
-```sh
-# create a new project
-npx sv create my-app
-```
+## Altyapı
 
-To recreate this project with the same configuration:
+- **Veri:** Firebase (Auth, Firestore, Cloud Messaging) + Supabase (sosyal veriler, kütüphane)
+- **Ses dosyaları:** Cloudflare R2, Worker üzerinden
+- **Web yayını:** GitHub Actions → `web/build` commit'lenir → Render deploy hook
 
-```sh
-# recreate this project
-npx sv@0.16.3 create --template minimal --types ts --install npm web
-```
+## Yayına alma
 
-## Developing
+- `main`'e push edilince **Android Build** derlenir.
+- `web/**` değişince **Web Deploy** çalışır (sitemap üretir, derler, Render'a gönderir).
+- `firestore.rules` / `storage.rules` / `firestore.indexes.json` değişince **Firebase Deploy** tetiklenir.
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+## Gerekli GitHub secret'ları (özet)
 
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
- 
+`GOOGLE_SERVICES_JSON`, `FIREBASE_SERVICE_ACCOUNT`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`,
+`FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`,
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, `RENDER_DEPLOY_HOOK` (+ isteğe bağlı `BLOGGER_BLOG_ID`, `BLOGGER_API_KEY`).
