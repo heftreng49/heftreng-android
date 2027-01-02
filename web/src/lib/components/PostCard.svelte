@@ -51,7 +51,7 @@
     <Avatar
       src={post.photoURL}
       name={post.displayName}
-      size={40}
+      size={44}
       href={profileHref(post.username, post.uid)}
     />
     <div class="meta">
@@ -178,7 +178,7 @@
     {/if}
   </div>
 
-  <!-- AKSİYON ÇUBUĞU -->
+  <!-- AKSİYON ÇUBUĞU (Android: beğen · yorum · boşluk · paylaş · kaydet) -->
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div class="card-actions" onclick={(e) => e.stopPropagation()}>
     <LikeButton
@@ -188,50 +188,50 @@
     />
 
     <button class="action-btn" onclick={() => onComment?.(post)} aria-label="Yorum yap">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="21" height="21">
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
       </svg>
-      <span>{shortNum(post.commentsCount ?? 0)}</span>
+      {#if (post.commentsCount ?? 0) > 0}<span>{shortNum(post.commentsCount ?? 0)}</span>{/if}
     </button>
 
-    <button
-      class="action-btn"
-      class:saved={post.isSavedByMe}
-      onclick={() => onSave?.(post)}
-      aria-label={post.isSavedByMe ? 'Kayıttan çıkar' : 'Kaydet'}
-    >
-      <svg viewBox="0 0 24 24" fill={post.isSavedByMe ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" width="18" height="18">
-        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
-      </svg>
-    </button>
+    <span class="spacer"></span>
 
-    <button class="action-btn" onclick={() => {
+    <button class="action-btn icon-only" onclick={() => {
       const url = window.location.origin + '/post/' + post.id;
       if (navigator.share) navigator.share({ title: post.displayName, url });
       else navigator.clipboard.writeText(url);
     }} aria-label="Paylaş">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-        <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
-        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" width="19" height="19">
+        <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>
+      </svg>
+    </button>
+
+    <button
+      class="action-btn icon-only"
+      class:saved={post.isSavedByMe}
+      onclick={() => onSave?.(post)}
+      aria-label={post.isSavedByMe ? 'Kayıttan çıkar' : 'Kaydet'}
+    >
+      <svg viewBox="0 0 24 24" fill={post.isSavedByMe ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.9" width="20" height="20">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
       </svg>
     </button>
   </div>
 </article>
 
 <style>
+  /* Android ile aynı: kart/gölge/yuvarlak köşe yok, yalnızca ince alt çizgi (Threads / X gibi) */
   .card {
-    background: var(--card);
-    border-radius: 14px;
-    padding: 14px;
-    margin-bottom: 10px;
+    background: transparent;
+    padding: 14px 16px;
+    margin-bottom: 0;
     cursor: pointer;
-    transition: box-shadow .15s;
-    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    border-bottom: 0.5px solid var(--divider);
+    transition: background .12s;
   }
-  .card:hover { box-shadow: 0 3px 12px rgba(0,0,0,.1); }
+  .card:hover { background: color-mix(in srgb, var(--on-bg) 2.5%, transparent); }
 
-  .card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+  .card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
   .meta { flex: 1; min-width: 0; }
   .display-name {
     font-weight: 700; font-size: 14px; color: var(--on-bg);
@@ -266,7 +266,7 @@
   .dropdown-item.danger { color: var(--error); }
   .dropdown-sep { border: none; border-top: 1px solid var(--divider); margin: 4px 0; }
 
-  .card-body { margin-bottom: 10px; }
+  .card-body { margin-bottom: 6px; }
   .category-chip {
     display: inline-block; font-size: 11px; font-weight: 600;
     background: color-mix(in srgb, var(--primary) 12%, transparent);
@@ -274,17 +274,17 @@
     padding: 2px 8px; border-radius: 20px; margin-bottom: 6px;
   }
   .post-title { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--on-bg); }
-  .post-text { font-size: 14px; line-height: 1.6; margin: 0; white-space: pre-wrap; color: var(--on-surface); }
+  .post-text { font-size: 15px; line-height: 22px; margin: 0; white-space: pre-wrap; color: var(--on-bg); }
   .post-text.clamped { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
   .read-more {
     background: none; border: none; color: var(--primary); font-size: 13px;
     cursor: pointer; padding: 0; margin-top: 4px; font-weight: 600; font-family: inherit;
   }
-  .post-img { width: 100%; border-radius: 10px; margin-top: 10px; object-fit: cover; max-height: 360px; }
+  .post-img { width: 100%; border-radius: 14px; margin-top: 10px; object-fit: cover; max-height: 360px; }
 
   .repost-embed {
-    border: 1px solid var(--divider); border-radius: 10px;
-    padding: 10px 12px; margin-top: 8px; cursor: pointer;
+    border: 1px solid var(--divider); border-radius: 16px;
+    padding: 12px 14px; margin-top: 8px; cursor: pointer;
   }
   .repost-embed:hover { background: color-mix(in srgb, var(--primary) 5%, transparent); }
   .repost-label { font-size: 11px; font-weight: 700; color: var(--primary); margin-bottom: 6px; }
@@ -293,13 +293,15 @@
   .repost-text { font-size: 13px; color: var(--muted); margin: 0; }
   .repost-title { font-size: 13px; font-weight: 700; margin: 4px 0 0; color: var(--on-bg); }
 
-  .card-actions { display: flex; align-items: center; gap: 4px; }
+  .card-actions { display: flex; align-items: center; gap: 2px; margin-top: 2px; margin-left: -8px; margin-right: -6px; }
+  .card-actions .spacer { flex: 1; }
   .action-btn {
-    display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: 5px;
     background: none; border: none; cursor: pointer;
-    color: var(--muted); font-size: 13px; padding: 4px 8px; border-radius: 6px;
-    transition: color .15s; font-family: inherit;
+    color: var(--muted); font-size: 13px; font-weight: 500;
+    min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px;
+    justify-content: center; transition: color .15s, background .15s; font-family: inherit;
   }
-  .action-btn:hover { color: var(--primary); }
-  .action-btn.saved { color: var(--primary); }
+  .action-btn:hover { color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, transparent); }
+  .action-btn.saved { color: #F59E0B; }   /* Android: kaydedilince Amber */
 </style>

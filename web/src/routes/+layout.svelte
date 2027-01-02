@@ -92,6 +92,12 @@
 
   let drawerOpen = $state(false);
 
+  // Geniş ekranda (≥1024px) drawer sabit yan menü olur; gövdeye sol boşluk verilir
+  $effect(() => {
+    document.body.classList.toggle('has-side', showBottomNav);
+    return () => document.body.classList.remove('has-side');
+  });
+
   function isActive(path: string): boolean {
     if (path === '/feed') return currentPath === '/feed' || currentPath === '/';
     if (path === '/profile') return currentPath.startsWith('/profile');
@@ -692,4 +698,27 @@
 .dr-share:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .dr-signout { color: #ef4444; margin-top: 2px; }
 .dr-signout:hover { background: rgba(239,68,68,0.08); }
+
+/* ── Geniş ekran: sol yan menü + ortada akış (Twitter/Instagram web gibi) ─────── */
+@media (min-width: 1024px) {
+  :global(body.has-side) { padding-left: 280px; }
+  :global(body.has-side) .drawer {
+    transform: none; width: 280px; z-index: 100;
+    box-shadow: none; border-right: 0.5px solid var(--divider);
+    transition: none;
+  }
+  :global(body.has-side) .drawer-backdrop,
+  :global(body.has-side) .hdr-hamburger,
+  :global(body.has-side) .bottom-nav { display: none !important; }
+  :global(body.has-side) .global-header { padding-left: 20px; }
+  /* 3'lü ikon ızgarası → dikey liste */
+  :global(body.has-side) .dr-grid { grid-template-columns: 1fr; border: none; background: transparent; border-radius: 0; margin: 4px 0; }
+  :global(body.has-side) .dr-grid-item {
+    flex-direction: row; justify-content: flex-start; gap: 16px;
+    padding: 12px 14px; font-size: 16px; font-weight: 500;
+    border: none; border-radius: 999px;
+  }
+  :global(body.has-side) .dr-grid-item:hover { background: var(--surface-var); }
+  :global(body.has-side) .dr-grid-item.dr-active { font-weight: 700; }
+}
 </style>

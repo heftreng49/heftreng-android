@@ -388,12 +388,16 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ── Feed ───────────────────────────────────────────────────────────────────── */
-.feed-page { padding: 8px 12px 80px; max-width: 680px; margin: 0 auto; }
+.feed-page { padding: 0 0 80px; max-width: 640px; margin: 0 auto; }
+/* Geniş ekranda akış ortada, iki yanında ince çizgi (yan menü solda sabit) */
+@media (min-width: 1024px) {
+  .feed-page { border-left: 0.5px solid var(--divider); border-right: 0.5px solid var(--divider); min-height: 100vh; padding-bottom: 40px; }
+}
 
 .skeleton-list { padding: 4px 0; }
 .skeleton-card {
-  display: flex; gap: 10px; padding: 14px; margin-bottom: 8px;
-  background: var(--card); border-radius: 14px;
+  display: flex; gap: 10px; padding: 14px 16px; margin-bottom: 0;
+  background: transparent; border-bottom: 0.5px solid var(--divider);
 }
 
 .empty-state {
