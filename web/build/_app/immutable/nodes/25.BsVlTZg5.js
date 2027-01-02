@@ -1,0 +1,1 @@
+import{t as e}from"../chunks/Bv8XUJ2K.js";export{e as component};
