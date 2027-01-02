@@ -7,6 +7,7 @@
   import PostMusicLine from './PostMusicLine.svelte';
   import { goto } from '$app/navigation';
   import { trackFromPost } from '$lib/models/music';
+  import { profileHref } from '$lib/utils/reserved';
   import { ago, shortNum } from '$lib/models/util';
   import type { Post } from '$lib/models/post';
 
@@ -51,10 +52,10 @@
       src={post.photoURL}
       name={post.displayName}
       size={40}
-      href="/profile/{post.uid}"
+      href={profileHref(post.username, post.uid)}
     />
     <div class="meta">
-      <a href="/profile/{post.uid}" class="display-name"
+      <a href={profileHref(post.username, post.uid)} class="display-name"
          onclick={(e) => e.stopPropagation()}>
         {post.displayName || 'Anonim'}
       </a>

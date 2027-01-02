@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/stores";
-  import { goto } from "$app/navigation";
+  import { goto, replaceState } from "$app/navigation";
+  import { isValidHandle } from "$lib/utils/reserved";
   import { serverTimestamp, addDoc, collection, updateDoc, doc } from "firebase/firestore";
   import { db } from "$lib/firebase/config";
   import { supabase } from "$lib/supabase/config";
@@ -202,6 +203,12 @@
       }
       user = u;
       isPrivate = u.isPrivate ?? false;
+      // /profile/{uid} açıldıysa adres çubuğunu kısa adrese çevir: heftrengkurdi.com/{kullaniciadi}
+      // (sayfa yeniden yüklenmez; sadece URL değişir)
+      const handle = (u.username ?? "").trim().toLowerCase();
+      if ($page.route.id === "/profile/[uid]" && isValidHandle(handle)) {
+        try { replaceState("/" + handle + $page.url.search, $page.state); } catch { /* router hazır değil */ }
+      }
     } catch(e) { notFound = true; }
     finally { loading = false; }
   }

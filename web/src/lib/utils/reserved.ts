@@ -19,3 +19,9 @@ export const HANDLE_RE = /^[a-z0-9_]{3,30}$/;
 
 export const isReservedUsername = (h: string) => RESERVED_USERNAMES.has(h.trim().toLowerCase());
 export const isValidHandle = (h: string) => HANDLE_RE.test(h) && !isReservedUsername(h);
+
+// Profil bağlantısı: geçerli kullanıcı adı varsa kısa adres (/ahmet), yoksa /profile/{uid}
+export const profileHref = (username: string | undefined | null, uid: string) => {
+  const h = (username ?? '').trim().toLowerCase();
+  return isValidHandle(h) ? '/' + h : '/profile/' + uid;
+};
