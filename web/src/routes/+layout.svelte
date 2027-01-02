@@ -95,6 +95,10 @@
   // Üst çubuk: aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (Android'deki gibi)
   let hdrHidden = $state(false);
   let lastY = 0;
+  $effect(() => {
+    document.body.classList.toggle('hdr-hidden', hdrHidden);
+    return () => document.body.classList.remove('hdr-hidden');
+  });
   onMount(() => {
     const onScroll = () => {
       const y = window.scrollY;

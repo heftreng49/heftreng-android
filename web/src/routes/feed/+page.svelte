@@ -358,7 +358,7 @@
 <style>
 /* ── Tabs ───────────────────────────────────────────────────────────────────── */
 .tabs {
-  position: sticky; top: 52px; z-index: 9;
+  position: sticky; top: 56px; z-index: 9; transition: top 0.22s ease;
   display: flex; background: var(--surface);
   border-bottom: 1px solid var(--divider);
 }
@@ -528,4 +528,5 @@
   width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
 }
+@media (max-width: 1023px) { :global(body.hdr-hidden) .tabs { top: -70px; } }
 </style>
