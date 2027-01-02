@@ -13,6 +13,7 @@ import type { Post } from '$lib/models/post';
 import { getOrFetch, cacheDelete } from '$lib/utils/cache';
 import { invalidateProfileCache as invalidateMsgProfileCache } from './message.service';
 
+import { isReservedUsername } from '$lib/utils/reserved';
 const PAGE = 15;
 // Profil ekranı (kendi profilin + başkalarının profili) sık ziyaret edilir;
 // bu alanlar dakikalarca aynı kalır, TTL cache egress'i belirgin azaltır.
@@ -189,6 +190,8 @@ export async function updateProfile(uid: string, data: Partial<User>): Promise<v
 }
 
 export async function checkUsernameAvailable(username: string, excludeUid: string): Promise<boolean> {
+  // /feed, /login … gibi site sayfalarıyla çakışan adlar alınamaz (heftrengkurdi.com/{kullaniciadi})
+  if (isReservedUsername(username)) return false;
   const { data } = await supabase.from('users').select('uid')
     .eq('username', username.trim()).neq('uid', excludeUid).maybeSingle();
   return !data;

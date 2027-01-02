@@ -40,7 +40,8 @@
 
   let uid = $state("");
   $effect(() => {
-    const p = $page.params.uid;
+    // /profile/[uid] ve kısa adres /[username] aynı bileşeni kullanır
+    const p = $page.params.uid ?? ($page.params as any).username ?? "";
     uid = p === "me" ? ($currentUser?.uid ?? "") : p;
   });
 
@@ -176,7 +177,7 @@
   async function copyProfileLink() {
     const handle = user?.username?.trim();
     const link = handle
-      ? `https://heftrengkurdi.com/profile/${handle}`
+      ? `https://heftrengkurdi.com/${handle}`
       : `https://heftrengkurdi.com/profile/${uid}`;
     try {
       await navigator.clipboard.writeText(link);
@@ -559,6 +560,27 @@
   }
   function copyId(p: any) { menuOpenId = null; navigator.clipboard.writeText('#' + p.id); }
   // ago() → $lib/utils/time
+  // Kanonik adres: kullanıcı adı varsa heftrengkurdi.com/{username}, yoksa /profile/{uid}
+  const profileUrl = $derived(
+    user?.username?.trim()
+      ? `https://heftrengkurdi.com/${user.username.trim().toLowerCase()}`
+      : `https://heftrengkurdi.com/profile/${uid}`
+  );
+  // Arama motorları için yapılandırılmış veri (herkese açık profiller)
+  const profileLd = $derived(user
+    ? '<scr' + 'ipt type="application/ld+json">' + JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'ProfilePage',
+        mainEntity: {
+          '@type': 'Person',
+          name: user.displayName ?? '',
+          alternateName: user.username ?? undefined,
+          description: user.bio ? String(user.bio).slice(0, 200) : undefined,
+          image: user.photoURL || undefined,
+          url: profileUrl,
+        },
+      }).replace(/</g, '\\u003c') + '</scr' + 'ipt>'
+    : '');
 </script>
 
 
@@ -567,7 +589,10 @@
   <meta name="description" content={user?.bio ? user.bio.slice(0, 160) : (user?.displayName ? `${user.displayName} — profîla Heft Reng` : "Profîla karberê Heft Reng")} />
   <meta property="og:title"       content={user ? `${user.displayName} — Heft Reng` : "Heft Reng"} />
   <meta property="og:description" content={user?.bio ? user.bio.slice(0, 200) : (user?.displayName ? `${user.displayName} — profîla Heft Reng` : "Profîla karberê Heft Reng")} />
-  <meta property="og:url"         content={"https://heftrengkurdi.com/profile/" + $page.params.uid} />
+  <meta property="og:url"         content={profileUrl} />
+  <link rel="canonical" href={profileUrl} />
+  {#if user?.isPrivate}<meta name="robots" content="noindex, nofollow" />{/if}
+  {#if !user?.isPrivate && user}{@html profileLd}{/if}
   <meta property="og:type"        content="profile" />
   <meta property="og:image"       content={user?.photoURL || "https://heftrengkurdi.com/og-default.png"} />
   <meta name="twitter:title"      content={user ? `${user.displayName} — Heft Reng` : "Heft Reng"} />

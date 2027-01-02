@@ -541,6 +541,7 @@ class AuthViewModel @Inject constructor(
             .replace(Regex("[^a-z0-9_]"), "")
             .take(20)
             .ifBlank { "user" }
+            .let { if (com.heftreng.app.util.ReservedUsernames.isReserved(it)) it.take(16) + "_kurdi" else it }
 
         var handle = base
         var attempt = 0

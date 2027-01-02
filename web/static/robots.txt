@@ -1,3 +1,13 @@
-# allow crawling everything by default
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /messages
+Disallow: /settings
+Disallow: /compose
+Disallow: /notifications
+Disallow: /saved
+Disallow: /archived
+Disallow: /login
+Disallow: /register
+
+Sitemap: https://heftrengkurdi.com/sitemap.xml

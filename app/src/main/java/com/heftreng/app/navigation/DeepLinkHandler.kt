@@ -47,7 +47,9 @@ object DeepLinkHandler {
             "feed"       -> "feed"
             "kurdi"      -> resolveKurdi(segments)
             "daily-word" -> "daily_word"
-            else         -> null
+            // heftrengkurdi.com/kullaniciadi → profil (ayrılmış sayfa adları hariç)
+            else         -> if (segments.size == 1 && ReservedUsernames.looksLikeHandle(segments[0].lowercase()))
+                                "profile/${segments[0].lowercase()}" else null
         }
     }
 

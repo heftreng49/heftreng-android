@@ -16,6 +16,7 @@
 
 		<!-- PWA -->
 		<link rel="manifest" href="/manifest.json" />
+		<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml" />
 		<meta name="theme-color" content="#c9a84c" />
 
 		<!-- iOS PWA — Ana Ekrana Ekle desteği -->
@@ -34,6 +35,18 @@
 			hangi içerik paylaşılırsa paylaşılsın hep aynı önizlemeyi gösteriyordu.
 		-->
 		<meta name="description"      content="Platforma edebiyat, fêrbûn û çanda Kurdî" />
+		<meta name="keywords"         content="Kurdî, Kürtçe, Kurdish, edebiyat, kitap, alıntı, Kürtçe öğren, Heft Reng" />
+		<meta name="robots"           content="index, follow, max-image-preview:large" />
+		<meta property="og:locale"    content="ku_TR" />
+		<script type="application/ld+json">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{ "@type": "WebSite", "@id": "https://heftrengkurdi.com/#website", "url": "https://heftrengkurdi.com/", "name": "Heft Reng Kurdî", "inLanguage": ["ku", "tr"] },
+					{ "@type": "Organization", "@id": "https://heftrengkurdi.com/#org", "name": "Heft Reng Kurdî", "url": "https://heftrengkurdi.com/", "logo": "https://heftrengkurdi.com/icon-512.png" }
+				]
+			}
+		</script>
 		<meta property="og:site_name" content="Heftreng" />
 		<meta property="og:type"      content="website" />
 		<meta name="twitter:card"     content="summary_large_image" />

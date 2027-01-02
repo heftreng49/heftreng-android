@@ -1457,6 +1457,9 @@ class ProfileViewModel @Inject constructor(
             .take(20)
 
         if (handle.isBlank())  { onError("Geçersiz kullanıcı adı"); return }
+        if (com.heftreng.app.util.ReservedUsernames.isReserved(handle)) {
+            onError("Bu kullanıcı adı site sayfaları için ayrılmış"); return
+        }
         if (handle.length < 3) { onError("Kullanıcı adı en az 3 karakter olmalı"); return }
         if (handle.first() == '_' || handle.last() == '_') {
             onError("Kullanıcı adı alt çizgi ile başlayıp bitemez"); return

@@ -261,7 +261,7 @@ fun ProfileScreen(
                         IconButton(onClick = {
                             val username = user?.username?.takeIf { it.isNotBlank() }
                             val link = if (username != null)
-                                "https://heftrengkurdi.com/profile/$username"
+                                "https://heftrengkurdi.com/$username"
                             else
                                 "https://heftrengkurdi.com/profile/${targetUid}"
                             clipboardMe.setText(AnnotatedString(link))
@@ -290,7 +290,7 @@ fun ProfileScreen(
                                         menuExpanded = false
                                         val username = user?.username?.takeIf { it.isNotBlank() }
                                         val link = if (username != null)
-                                            "https://heftrengkurdi.com/profile/$username"
+                                            "https://heftrengkurdi.com/$username"
                                         else
                                             "https://heftrengkurdi.com/profile/${targetUid}"
                                         clipboard.setText(AnnotatedString(link))

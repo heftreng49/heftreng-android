@@ -6,7 +6,9 @@ on:
     paths:
       - .github/workflows/web.yml
       - 'web/**'
-    workflow_dispatch:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'   # her pazartesi 03:00 UTC — sitemap yenilensin
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -23,6 +25,18 @@ jobs:
       - name: Install dependencies
         working-directory: web
         run: npm install --legacy-peer-deps
+
+      - name: Generate sitemap
+        working-directory: web
+        run: node scripts/generate-sitemap.mjs
+        continue-on-error: true
+        env:
+          VITE_FIREBASE_API_KEY:    ${{ secrets.FIREBASE_API_KEY }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          VITE_SUPABASE_URL:        ${{ secrets.SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY:   ${{ secrets.SUPABASE_ANON_KEY }}
+          VITE_BLOGGER_BLOG_ID:     ${{ secrets.BLOGGER_BLOG_ID }}
+          VITE_BLOGGER_API_KEY:     ${{ secrets.BLOGGER_API_KEY }}
 
       - name: Build
         working-directory: web

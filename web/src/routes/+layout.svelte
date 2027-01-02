@@ -8,6 +8,8 @@
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card"       content="summary_large_image" />
   <meta name="twitter:site"       content="@heftreng" />
+  {#if noindex}<meta name="robots" content="noindex, nofollow" />{/if}
+  {#if !ownCanonical && !noindex}<link rel="canonical" href={canonical} />{/if}
   <meta name="twitter:image"      content="https://heftrengkurdi.com/og-default.png" />
 </svelte:head>
 
@@ -16,6 +18,15 @@
   import { onMount } from 'svelte';
   import { initCapacitorPush } from '$lib/services/capacitor-push-init';
   import { page } from '$app/stores';
+
+  // ── SEO: kanonik adres + özel sayfalar için noindex ───────────────────────
+  const NO_INDEX = ['/admin', '/messages', '/settings', '/compose', '/notifications', '/saved', '/archived', '/login', '/register'];
+  const noindex = $derived(NO_INDEX.some(p => $page.url.pathname === p || $page.url.pathname.startsWith(p + '/')));
+  // Profil sayfaları kendi kanonik adresini (kullanıcı adıyla) kendileri yazar
+  const ownCanonical = $derived(($page.route.id ?? '').startsWith('/profile') || $page.route.id === '/[username]');
+  const canonical = $derived(
+    'https://heftrengkurdi.com' + ($page.url.pathname === '/' ? '' : $page.url.pathname.replace(/\/$/, ''))
+  );
   import { initAuthListener, signOut } from '$lib/services/auth.service';
   import { currentUser, authLoading } from '$lib/stores/auth';
   import { syncUsernameToSupabase } from '$lib/services/profile.service';
