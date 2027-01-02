@@ -1,0 +1,1 @@
+import{t as e}from"../chunks/CTXgstkH.js";export{e as component};
